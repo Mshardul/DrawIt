@@ -90,6 +90,7 @@ html, body { margin: 0; height: 100%; font: 14px system-ui, sans-serif; color: #
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
 .btn.danger { background: #b00020; border-color: #b00020; color: #fff; }
+.btn.link { border-color: transparent; color: #1a73e8; padding-left: 6px; padding-right: 6px; }
 .sheet input.f { font: inherit; padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; width: 100%; box-sizing: border-box; }
 .sheet input.f.bad { border-color: #b00020; }
 .sheet .err { color: #b00020; font-size: 12px; min-height: 16px; }

@@ -2,9 +2,21 @@ import { isTextEntry } from "./text-entry.ts";
 
 export interface DialogChoice {
   label: string;
-  kind?: "primary" | "danger";
+  kind?: "primary" | "danger" | "link";
   /** Runs instead of closing. Return true to close. */
   commit?: () => Promise<boolean>;
+}
+
+export interface DialogFooter {
+  /** Text before the spacer (confirm prompt). */
+  prompt?: string;
+  /** Button on the left of the footer, before the spacer. */
+  aside?: DialogChoice;
+  choices: DialogChoice[];
+}
+
+export interface DialogControls {
+  setFooter: (footer: DialogFooter) => void;
 }
 
 export interface DialogRequest {
@@ -14,7 +26,7 @@ export interface DialogRequest {
   /** Button on the left of the footer, before the spacer. */
   aside?: DialogChoice;
   /** Called after the buttons exist, before focus moves in. */
-  prepare?: (sheet: HTMLElement) => void;
+  prepare?: (sheet: HTMLElement, controls: DialogControls) => void;
 }
 
 export interface NoticeRequest {
@@ -123,6 +135,20 @@ function finishLater(release: () => void, node: HTMLElement, previous: HTMLEleme
   };
 }
 
+function paintFooter(foot: HTMLElement, footer: DialogFooter, onChoose: (label: string) => void): void {
+  const nodes: Node[] = [];
+  if (footer.prompt !== undefined) {
+    const prompt = document.createElement("span");
+    prompt.textContent = footer.prompt;
+    nodes.push(prompt);
+  }
+  if (footer.aside) nodes.push(button(footer.aside, onChoose));
+  const spacer = document.createElement("span");
+  spacer.className = "sp";
+  nodes.push(spacer, ...footer.choices.map((choice) => button(choice, onChoose)));
+  foot.replaceChildren(...nodes);
+}
+
 export function openDialog(parent: HTMLElement, request: DialogRequest): Promise<string | null> {
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const release = holdCanvasKeys();
@@ -145,16 +171,18 @@ export function openDialog(parent: HTMLElement, request: DialogRequest): Promise
   else body.append(request.body);
   const foot = document.createElement("div");
   foot.className = "ft";
-  const spacer = document.createElement("span");
-  spacer.className = "sp";
   sheet.append(heading, body, foot);
   scrim.append(sheet);
   parent.append(scrim);
   return new Promise((resolve) => {
     const finish = finishLater(release, scrim, previous, resolve);
-    if (request.aside) foot.append(button(request.aside, finish));
-    foot.append(spacer, ...request.choices.map((choice) => button(choice, finish)));
-    request.prepare?.(sheet);
+    const setFooter = (footer: DialogFooter): void => {
+      const hadFocus = foot.contains(document.activeElement);
+      paintFooter(foot, footer, finish);
+      if (hadFocus) focusables(foot)[0]?.focus();
+    };
+    setFooter({ aside: request.aside, choices: request.choices });
+    request.prepare?.(sheet, { setFooter });
     scrim.addEventListener("click", (event) => {
       if (event.target === scrim) finish(null);
     });

@@ -1,4 +1,4 @@
-import { openDialog } from "./dialog.ts";
+import { openDialog, type DialogControls, type DialogFooter } from "./dialog.ts";
 import type { Action } from "./actions.ts";
 import type { SavingPrefs } from "./autosave.ts";
 import { keyLabel } from "./key-label.ts";
@@ -25,6 +25,7 @@ export interface ShortcutPrefs {
   actions(): readonly Action[];
   defaults: ShortcutDefaults;
   setOverride(id: string, value: ShortcutOverride): void;
+  clearOverrides(): void;
   mac: boolean;
 }
 
@@ -42,7 +43,12 @@ function build(
   saving: SavingPrefs,
   startup: StartupPrefs,
   shortcuts: ShortcutPrefs,
-): { element: HTMLElement; panels: HTMLElement } {
+): {
+  element: HTMLElement;
+  panels: HTMLElement;
+  onTab: (listener: (tab: Tab) => void) => void;
+  refreshShortcuts: () => void;
+} {
   opened += 1;
   const prefix = `prefs-${String(opened)}`;
   const list = document.createElement("div");
@@ -52,6 +58,9 @@ function build(
   body.className = "tab-panels";
   const tabs = new Map<Tab, HTMLButtonElement>();
   const panels = new Map<Tab, HTMLElement>();
+  const tabListeners = new Set<(tab: Tab) => void>();
+  let active: Tab = "General";
+  let refreshShortcuts = (): void => {};
 
   const select = (name: Tab, focus: boolean): void => {
     for (const tab of TABS) {
@@ -64,6 +73,9 @@ function build(
       panel.hidden = !on;
       if (on && focus) button.focus();
     }
+    if (active === name) return;
+    active = name;
+    for (const listener of tabListeners) listener(name);
   };
 
   for (const name of TABS) {
@@ -96,7 +108,9 @@ function build(
         startupSection(startup, prefix),
       );
     } else {
-      panel.append(shortcutsSection(shortcuts));
+      const shortcutsUi = shortcutsSection(shortcuts);
+      panel.append(shortcutsUi.element);
+      refreshShortcuts = shortcutsUi.refresh;
     }
     panels.set(name, panel);
     list.append(button);
@@ -107,7 +121,12 @@ function build(
   const wrap = document.createElement("div");
   wrap.className = "prefs";
   wrap.append(list, body);
-  return { element: wrap, panels: body };
+  return {
+    element: wrap,
+    panels: body,
+    onTab(listener) { tabListeners.add(listener); },
+    refreshShortcuts: () => { refreshShortcuts(); },
+  };
 }
 
 function interfaceSection(layout: Layout): HTMLElement {
@@ -243,7 +262,7 @@ function startupSection(startup: StartupPrefs, prefix: string): HTMLElement {
   return section;
 }
 
-function shortcutsSection(shortcuts: ShortcutPrefs): HTMLElement {
+function shortcutsSection(shortcuts: ShortcutPrefs): { element: HTMLElement; refresh: () => void } {
   const section = document.createElement("div");
   const search = document.createElement("input");
   search.type = "search";
@@ -298,10 +317,15 @@ function shortcutsSection(shortcuts: ShortcutPrefs): HTMLElement {
       }
     }
   };
+  const refresh = (): void => {
+    recordingId = null;
+    conflict = null;
+    paint();
+  };
   search.addEventListener("input", paint);
   paint();
   section.append(search, list);
-  return section;
+  return { element: section, refresh };
 }
 
 function shortcutRow(
@@ -402,6 +426,8 @@ function warnWhileUnsaved(panels: HTMLElement, store: PreferenceStore): () => vo
   return store.watch(show);
 }
 
+const DONE: DialogFooter = { choices: [{ label: "Done", kind: "primary" }] };
+
 /** The Preferences dialog, over whatever screen is showing. Resolves when it is closed. */
 export async function openPreferences(
   parent: HTMLElement,
@@ -412,13 +438,60 @@ export async function openPreferences(
   startup: StartupPrefs,
   shortcuts: ShortcutPrefs,
 ): Promise<void> {
-  const { element, panels } = build(layout, canvas, saving, startup, shortcuts);
+  const { element, panels, onTab, refreshShortcuts } = build(layout, canvas, saving, startup, shortcuts);
   const stop = warnWhileUnsaved(panels, store);
+  let tab: Tab = "General";
+  let confirming = false;
+  let setFooter: DialogControls["setFooter"] = () => {};
+
+  const paintFooter = (): void => {
+    if (tab !== "Shortcuts") {
+      setFooter(DONE);
+    } else if (confirming) {
+      setFooter({
+        prompt: "Reset all shortcuts?",
+        choices: [
+          { label: "Cancel", commit: () => confirmReset(false) },
+          {
+            label: "Reset",
+            kind: "primary",
+            commit: () => {
+              shortcuts.clearOverrides();
+              refreshShortcuts();
+              return confirmReset(false);
+            },
+          },
+        ],
+      });
+    } else {
+      setFooter({
+        aside: { label: "Reset all", kind: "link", commit: () => confirmReset(true) },
+        choices: DONE.choices,
+      });
+    }
+  };
+
+  // Resolves false so the dialog stays open.
+  const confirmReset = (value: boolean): Promise<boolean> => {
+    confirming = value;
+    paintFooter();
+    return Promise.resolve(false);
+  };
+
+  onTab((next) => {
+    tab = next;
+    if (next !== "Shortcuts") confirming = false;
+    paintFooter();
+  });
+
   await openDialog(parent, {
     title: "Preferences",
     body: element,
-    choices: [{ label: "Done", kind: "primary" }],
-    prepare: (sheet) => { sheet.classList.add("prefs-sheet"); },
+    choices: DONE.choices,
+    prepare: (sheet, controls) => {
+      sheet.classList.add("prefs-sheet");
+      setFooter = controls.setFooter;
+    },
   });
   stop();
 }

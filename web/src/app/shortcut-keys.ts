@@ -128,4 +128,11 @@ export function differsFromDefault(
   return JSON.stringify(key) !== JSON.stringify(shipped);
 }
 
+/** Prefs patch that tombstones every current override so factory keys return. */
+export function clearShortcutOverridePatch(
+  overrides: ReadonlyMap<string, ActionKey | null>,
+): Record<string, "default"> {
+  return Object.fromEntries([...overrides.keys()].map((id) => [id, "default" as const]));
+}
+
 export const shortcutDefaults = readShortcutDefaults();

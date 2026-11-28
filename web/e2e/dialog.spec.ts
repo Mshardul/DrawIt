@@ -169,6 +169,78 @@ test("an open dialog keeps Delete, undo and the tool keys off the canvas", async
   await expect(page.locator('g[data-id="a"]')).toHaveCount(0);
 });
 
+test("setFooter replaces the footer without closing", async ({ page }) => {
+  await page.evaluate(async () => {
+    const load = <T>(path: string) => import(path) as Promise<T>;
+    const { openDialog } = await load<typeof import("../src/app/dialog.ts")>("/src/app/dialog.ts");
+    const root = document.getElementById("app");
+    if (!root) throw new Error("missing app root");
+    (window as unknown as Hooks).pending = openDialog(root, {
+      title: "Prefs",
+      body: "Body",
+      choices: [{ label: "Done", kind: "primary" }],
+      aside: { label: "Reset all", kind: "link" },
+      prepare: (_sheet, controls) => {
+        (window as unknown as Hooks & { swapFooter: () => void }).swapFooter = () => {
+          controls.setFooter({
+            prompt: "Reset all shortcuts?",
+            choices: [{ label: "Cancel" }, { label: "Reset", kind: "primary" }],
+          });
+        };
+      },
+    });
+  });
+  const dialog = page.getByRole("dialog", { name: "Prefs" });
+  await expect(dialog.getByRole("button", { name: "Reset all" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Done" })).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as Hooks & { swapFooter: () => void }).swapFooter();
+  });
+  await expect(dialog.getByRole("button", { name: "Reset all" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Done" })).toHaveCount(0);
+  await expect(dialog.getByText("Reset all shortcuts?")).toBeVisible();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Reset" }).click();
+  expect(await page.evaluate(() => (window as unknown as Hooks).pending)).toBe("Reset");
+});
+
+test("setFooter keeps Escape working when the focused footer button is replaced", async ({ page }) => {
+  await page.evaluate(async () => {
+    const load = <T>(path: string) => import(path) as Promise<T>;
+    const { openDialog } = await load<typeof import("../src/app/dialog.ts")>("/src/app/dialog.ts");
+    const root = document.getElementById("app");
+    if (!root) throw new Error("missing app root");
+    (window as unknown as Hooks).pending = openDialog(root, {
+      title: "Prefs",
+      body: "Body",
+      choices: [{ label: "Done", kind: "primary" }],
+      aside: {
+        label: "Reset all",
+        kind: "link",
+        commit: async () => {
+          (window as unknown as Hooks & { swapFooter: () => void }).swapFooter();
+          return false;
+        },
+      },
+      prepare: (_sheet, controls) => {
+        (window as unknown as Hooks & { swapFooter: () => void }).swapFooter = () => {
+          controls.setFooter({
+            prompt: "Reset all shortcuts?",
+            choices: [{ label: "Cancel" }, { label: "Reset", kind: "primary" }],
+          });
+        };
+      },
+    });
+  });
+  const dialog = page.getByRole("dialog", { name: "Prefs" });
+  await dialog.getByRole("button", { name: "Reset all" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByText("Reset all shortcuts?")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
 test("Tab skips hidden and removed-from-order controls and stops once in a radio group", async ({ page }) => {
   await page.evaluate(async () => {
     const load = <T>(path: string) => import(path) as Promise<T>;

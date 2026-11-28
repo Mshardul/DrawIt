@@ -8,6 +8,7 @@ import { openExportDialog } from "../export/dialog.ts";
 import { attachEditInput } from "../edit/input.ts";
 import { dispatchKey, editorActions, type ActionKey } from "./actions.ts";
 import {
+  clearShortcutOverridePatch,
   readShortcutOverrides,
   resolveActionKeys,
   shortcutDefaults,
@@ -1084,6 +1085,12 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     rebuildActions();
     void preferences.patch({ shortcuts: { [id]: value } });
   };
+  const clearShortcutOverrides = (): void => {
+    const patch = clearShortcutOverridePatch(shortcutOverrides);
+    shortcutOverrides = new Map();
+    rebuildActions();
+    if (Object.keys(patch).length > 0) void preferences.patch({ shortcuts: patch });
+  };
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   installTooltips(root, (id) => {
     const key = actions.find((action) => action.id === id)?.key;
@@ -1594,6 +1601,7 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
       actions: () => actions,
       defaults: shortcutDefaults,
       setOverride: setShortcutOverride,
+      clearOverrides: clearShortcutOverrides,
       mac,
     });
   };

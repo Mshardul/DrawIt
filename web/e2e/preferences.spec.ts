@@ -430,3 +430,64 @@ test("Clear then Reset restore Not set and the shipped default", async ({ page }
     return stored.shortcuts?.["tool-select"];
   })).toBe("default");
 });
+
+test("Reset all asks in the footer then clears every override", async ({ page }) => {
+  await startWithPrefs(page);
+  await page.getByRole("button", { name: "Preferences" }).click();
+  await expect(dialog(page).getByRole("button", { name: "Reset all" })).toHaveCount(0);
+  await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
+  const panel = dialog(page).getByRole("tabpanel", { name: "Shortcuts" });
+  const prefsBadge = panel.getByRole("button", { name: "Shortcut for Preferences…" });
+  const selectRow = panel.locator(".kr").filter({ has: page.getByText("Select", { exact: true }) });
+  await prefsBadge.click();
+  await prefsBadge.press("Control+p");
+  await expect(prefsBadge).toHaveText(/P/);
+  await selectRow.getByRole("button", { name: "Clear" }).click();
+  await expect(selectRow.getByRole("button", { name: "Shortcut for Select" })).toHaveText("Not set");
+  await dialog(page).getByRole("button", { name: "Reset all" }).click();
+  await expect(dialog(page).getByText("Reset all shortcuts?")).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: "Done" })).toHaveCount(0);
+  await dialog(page).locator(".ft").getByRole("button", { name: "Reset" }).click();
+  await expect(dialog(page).getByText("Reset all shortcuts?")).toHaveCount(0);
+  await expect(dialog(page).getByRole("button", { name: "Reset all" })).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: "Done" })).toBeVisible();
+  await expect(prefsBadge).toHaveText("Not set");
+  await expect(selectRow.getByRole("button", { name: "Shortcut for Select" })).toHaveText("V");
+  await expect.poll(() => page.evaluate(async () => {
+    const stored = await (window as unknown as { hooks: { file(): Promise<{ shortcuts?: Record<string, unknown> }> } }).hooks.file();
+    return stored.shortcuts;
+  })).toEqual({ preferences: "default", "tool-select": "default" });
+});
+
+test("Cancel leaves overrides as they are", async ({ page }) => {
+  await startWithPrefs(page);
+  await page.getByRole("button", { name: "Preferences" }).click();
+  await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
+  const panel = dialog(page).getByRole("tabpanel", { name: "Shortcuts" });
+  const badge = panel.getByRole("button", { name: "Shortcut for Preferences…" });
+  await badge.click();
+  await badge.press("Control+p");
+  await dialog(page).getByRole("button", { name: "Reset all" }).click();
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog(page).getByText("Reset all shortcuts?")).toHaveCount(0);
+  await expect(badge).toHaveText(/P/);
+  await expect.poll(() => page.evaluate(async () => {
+    const stored = await (window as unknown as { hooks: { file(): Promise<{ shortcuts?: Record<string, unknown> }> } }).hooks.file();
+    return stored.shortcuts?.["preferences"];
+  })).toEqual({ key: "p", mod: true, shift: false, alt: false });
+});
+
+test("leaving Shortcuts cancels the Reset all confirm", async ({ page }) => {
+  await startWithPrefs(page);
+  await page.getByRole("button", { name: "Preferences" }).click();
+  await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
+  await dialog(page).getByRole("button", { name: "Reset all" }).click();
+  await expect(dialog(page).getByText("Reset all shortcuts?")).toBeVisible();
+  await dialog(page).getByRole("tab", { name: "General" }).click();
+  await expect(dialog(page).getByText("Reset all shortcuts?")).toHaveCount(0);
+  await expect(dialog(page).getByRole("button", { name: "Reset all" })).toHaveCount(0);
+  await expect(dialog(page).getByRole("button", { name: "Done" })).toBeVisible();
+  await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
+  await expect(dialog(page).getByRole("button", { name: "Reset all" })).toBeVisible();
+  await expect(dialog(page).getByText("Reset all shortcuts?")).toHaveCount(0);
+});

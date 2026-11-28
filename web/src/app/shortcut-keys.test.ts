@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Action, ActionKey } from "./actions.ts";
 import {
+  clearShortcutOverridePatch,
   conflictMessage,
   differsFromDefault,
   findShortcutConflict,
@@ -104,5 +105,17 @@ describe("shortcut keys", () => {
       readShortcutOverrides({ "zoom-in": { key: "=", mod: true } }),
     );
     expect(overridden[0]?.key).toEqual({ key: "=", mod: true });
+  });
+
+  it("clearShortcutOverridePatch tombstones every override id", () => {
+    const overrides = new Map<string, ActionKey | null>([
+      ["undo", { key: "u", mod: true }],
+      ["redo", null],
+    ]);
+    expect(clearShortcutOverridePatch(overrides)).toEqual({
+      undo: "default",
+      redo: "default",
+    });
+    expect(clearShortcutOverridePatch(new Map())).toEqual({});
   });
 });
