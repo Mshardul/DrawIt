@@ -358,3 +358,75 @@ test("Shortcuts search filters by name or key", async ({ page }) => {
   await expect(row("Zoom in")).toBeVisible();
   await expect(row("Zoom to selection")).toBeVisible();
 });
+
+async function startWithPrefs(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto("/");
+  await page.evaluate(async (text) => {
+    const load = <T>(path: string) => import(path) as Promise<T>;
+    const { mountShell } = await load<typeof import("../src/testing/mount-shell.ts")>("/src/testing/mount-shell.ts");
+    const mounted = await mountShell({ "a.drawit.kdl": text }, { show: "file" });
+    (window as unknown as { hooks: { file(): Promise<unknown> } }).hooks = {
+      file: () => mounted.storage.readPreferences(),
+    };
+  }, file);
+}
+
+test("recording a free key writes an override and updates the badge", async ({ page }) => {
+  await startWithPrefs(page);
+  await page.getByRole("button", { name: "Preferences" }).click();
+  await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
+  const panel = dialog(page).getByRole("tabpanel", { name: "Shortcuts" });
+  const row = (title: string) => panel.locator(".kr").filter({ has: page.getByText(title, { exact: true }) });
+  const badge = row("Preferences…").getByRole("button", { name: "Shortcut for Preferences…" });
+  await expect(badge).toHaveText("Not set");
+  await badge.click();
+  await expect(badge).toHaveText("…");
+  await badge.press("Control+p");
+  await expect(badge).toHaveText(/P/);
+  await expect.poll(() => page.evaluate(async () => {
+    const stored = await (window as unknown as { hooks: { file(): Promise<{ shortcuts?: Record<string, unknown> }> } }).hooks.file();
+    return stored.shortcuts?.["preferences"];
+  })).toEqual({ key: "p", mod: true, shift: false, alt: false });
+});
+
+test("a conflicting key shows the named-action message and does not write", async ({ page }) => {
+  await startWithPrefs(page);
+  await page.getByRole("button", { name: "Preferences" }).click();
+  await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
+  const panel = dialog(page).getByRole("tabpanel", { name: "Shortcuts" });
+  const badge = panel.getByRole("button", { name: "Shortcut for Preferences…" });
+  await badge.click();
+  await badge.press("v");
+  await expect(panel.getByRole("alert")).toHaveText(/already used by Select/);
+  await expect(badge).toHaveClass(/bad/);
+  await expect.poll(() => page.evaluate(async () => {
+    const stored = await (window as unknown as { hooks: { file(): Promise<{ shortcuts?: Record<string, unknown> }> } }).hooks.file();
+    return stored.shortcuts?.["preferences"] ?? null;
+  })).toBeNull();
+  await badge.press("Escape");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await expect(badge).toHaveText("Not set");
+});
+
+test("Clear then Reset restore Not set and the shipped default", async ({ page }) => {
+  await startWithPrefs(page);
+  await page.getByRole("button", { name: "Preferences" }).click();
+  await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
+  const panel = dialog(page).getByRole("tabpanel", { name: "Shortcuts" });
+  const row = panel.locator(".kr").filter({ has: page.getByText("Select", { exact: true }) });
+  const badge = row.getByRole("button", { name: "Shortcut for Select" });
+  await expect(badge).toHaveText("V");
+  await row.getByRole("button", { name: "Clear" }).click();
+  await expect(badge).toHaveText("Not set");
+  await expect.poll(() => page.evaluate(async () => {
+    const stored = await (window as unknown as { hooks: { file(): Promise<{ shortcuts?: Record<string, unknown> }> } }).hooks.file();
+    return stored.shortcuts?.["tool-select"];
+  })).toBeNull();
+  await row.getByRole("button", { name: "Reset" }).click();
+  await expect(badge).toHaveText("V");
+  await expect.poll(() => page.evaluate(async () => {
+    const stored = await (window as unknown as { hooks: { file(): Promise<{ shortcuts?: Record<string, unknown> }> } }).hooks.file();
+    return stored.shortcuts?.["tool-select"];
+  })).toBe("default");
+});

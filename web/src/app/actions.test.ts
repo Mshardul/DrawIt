@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dispatchKey, editorActions, type ActionHost, type KeyPress } from "./actions.ts";
+import { resolveActionKeys, shortcutDefaults } from "./shortcut-keys.ts";
 
 function host(over: Partial<ActionHost> = {}): ActionHost & { ran: string[] } {
   const ran: string[] = [];
@@ -43,10 +44,11 @@ describe("editor actions", () => {
     ]);
   });
 
-  it("opens Preferences from a key-less action that runs with no file open", () => {
+  it("registers behaviour without keys; shipped defaults supply them", () => {
     const target = host({ canEdit: () => false });
-    const preferences = editorActions(target).find((action) => action.id === "preferences");
-    expect(preferences?.key).toBeUndefined();
+    const bare = editorActions(target);
+    expect(bare.every((action) => action.key === undefined)).toBe(true);
+    const preferences = bare.find((action) => action.id === "preferences");
     expect(preferences?.enabled()).toBe(true);
     preferences?.run();
     expect(target.ran).toEqual(["preferences"]);
@@ -63,9 +65,9 @@ describe("editor actions", () => {
     expect(target.ran).toEqual(["toggle library", "toggle properties", "toggle toolbar", "toggle status"]);
   });
 
-  it("runs the action whose key matches", () => {
+  it("runs the action whose key matches after resolving shipped defaults", () => {
     const target = host();
-    const actions = editorActions(target);
+    const actions = resolveActionKeys(editorActions(target), shortcutDefaults, new Map());
     const run = (event: KeyPress) => {
       target.ran.length = 0;
       dispatchKey(actions, event);
@@ -96,7 +98,7 @@ describe("editor actions", () => {
 
   it("does not run undo or redo when there is nothing to edit, and still saves from a field", () => {
     const target = host({ canEdit: () => false });
-    const actions = editorActions(target);
+    const actions = resolveActionKeys(editorActions(target), shortcutDefaults, new Map());
     let prevented = false;
     const event = { key: "z", metaKey: true, preventDefault: () => { prevented = true; } };
     expect(dispatchKey(actions, event)).toBe(false);

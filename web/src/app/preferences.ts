@@ -1,22 +1,32 @@
 import { openDialog } from "./dialog.ts";
 import type { Action } from "./actions.ts";
 import type { SavingPrefs } from "./autosave.ts";
+import { keyLabel } from "./key-label.ts";
 import { LAYOUT_PARTS, PART_NAMES, type Layout } from "./layout.ts";
 import type { PreferenceStore } from "./preference-store.ts";
 import type { StartupPrefs } from "./session.ts";
 import {
-  filterShortcutList,
-  NOT_SET,
-  shortcutList,
-  type ShortcutGroup,
-  type ShortcutRow,
-} from "./shortcut-list.ts";
+  conflictMessage,
+  differsFromDefault,
+  findShortcutConflict,
+  keyFromEvent,
+  type ShortcutDefaults,
+  type ShortcutOverride,
+} from "./shortcut-keys.ts";
+import { filterShortcutList, NOT_SET, shortcutList } from "./shortcut-list.ts";
 import {
   GRID_SIZE_MAX,
   GRID_SIZE_MIN,
   parseGridSize,
   type CanvasPrefs,
 } from "./status.ts";
+
+export interface ShortcutPrefs {
+  actions(): readonly Action[];
+  defaults: ShortcutDefaults;
+  setOverride(id: string, value: ShortcutOverride): void;
+  mac: boolean;
+}
 
 const UNSAVED = "Preferences can't be saved. Changes last until DrawIt closes.";
 
@@ -31,8 +41,7 @@ function build(
   canvas: CanvasPrefs,
   saving: SavingPrefs,
   startup: StartupPrefs,
-  actions: readonly Action[],
-  mac: boolean,
+  shortcuts: ShortcutPrefs,
 ): { element: HTMLElement; panels: HTMLElement } {
   opened += 1;
   const prefix = `prefs-${String(opened)}`;
@@ -87,7 +96,7 @@ function build(
         startupSection(startup, prefix),
       );
     } else {
-      panel.append(shortcutsSection(actions, mac));
+      panel.append(shortcutsSection(shortcuts));
     }
     panels.set(name, panel);
     list.append(button);
@@ -234,31 +243,7 @@ function startupSection(startup: StartupPrefs, prefix: string): HTMLElement {
   return section;
 }
 
-function shortcutRow({ title, key }: ShortcutRow): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "kr";
-  const name = document.createElement("span");
-  name.className = "sp";
-  name.textContent = title;
-  const badge = document.createElement("span");
-  const unset = key === undefined;
-  badge.className = unset ? "k muted" : "k";
-  badge.textContent = unset ? NOT_SET : key;
-  row.append(name, badge);
-  return row;
-}
-
-function renderShortcutGroups(into: HTMLElement, groups: readonly ShortcutGroup[]): void {
-  into.replaceChildren();
-  for (const group of groups) {
-    const heading = document.createElement("h3");
-    heading.textContent = group.title;
-    into.append(heading);
-    into.append(...group.rows.map(shortcutRow));
-  }
-}
-
-function shortcutsSection(actions: readonly Action[], mac: boolean): HTMLElement {
+function shortcutsSection(shortcuts: ShortcutPrefs): HTMLElement {
   const section = document.createElement("div");
   const search = document.createElement("input");
   search.type = "search";
@@ -266,12 +251,141 @@ function shortcutsSection(actions: readonly Action[], mac: boolean): HTMLElement
   search.placeholder = "Search actions or keys";
   search.setAttribute("aria-label", "Search actions or keys");
   const list = document.createElement("div");
-  const all = shortcutList(actions, mac);
-  const paint = (): void => { renderShortcutGroups(list, filterShortcutList(all, search.value)); };
+  let recordingId: string | null = null;
+  let conflict: { id: string; label: string; title: string } | null = null;
+
+  const focusBadge = (id: string): void => {
+    list.querySelector<HTMLElement>(`[data-shortcut-id="${CSS.escape(id)}"]`)?.focus();
+  };
+
+  const paint = (): void => {
+    const actions = shortcuts.actions();
+    const groups = filterShortcutList(shortcutList(actions, shortcuts.mac), search.value);
+    list.replaceChildren();
+    for (const group of groups) {
+      const heading = document.createElement("h3");
+      heading.textContent = group.title;
+      list.append(heading);
+      for (const row of group.rows) {
+        const action = actions.find((entry) => entry.id === row.id);
+        if (!action) continue;
+        list.append(shortcutRow(action, shortcuts, {
+          recording: recordingId === action.id,
+          conflict: conflict?.id === action.id ? conflict : null,
+          onRecord: (id) => {
+            recordingId = id;
+            conflict = null;
+            paint();
+            focusBadge(id);
+          },
+          onCancel: () => {
+            recordingId = null;
+            conflict = null;
+            paint();
+          },
+          onConflict: (id, label, title) => {
+            conflict = { id, label, title };
+            paint();
+            focusBadge(id);
+          },
+          onSet: (id, value) => {
+            recordingId = null;
+            conflict = null;
+            shortcuts.setOverride(id, value);
+            paint();
+          },
+        }));
+      }
+    }
+  };
   search.addEventListener("input", paint);
   paint();
   section.append(search, list);
   return section;
+}
+
+function shortcutRow(
+  action: Action,
+  shortcuts: ShortcutPrefs,
+  state: {
+    recording: boolean;
+    conflict: { label: string; title: string } | null;
+    onRecord: (id: string) => void;
+    onCancel: () => void;
+    onConflict: (id: string, label: string, title: string) => void;
+    onSet: (id: string, value: ShortcutOverride) => void;
+  },
+): HTMLElement {
+  const wrap = document.createElement("div");
+  const row = document.createElement("div");
+  row.className = "kr";
+  const name = document.createElement("span");
+  name.className = "sp";
+  name.textContent = action.title;
+  const badge = document.createElement("button");
+  badge.type = "button";
+  badge.className = "k";
+  badge.dataset.shortcutId = action.id;
+  badge.setAttribute("aria-label", `Shortcut for ${action.title}`);
+  const shipped = shortcuts.defaults.get(action.id);
+  if (state.conflict) {
+    badge.classList.add("bad");
+    badge.textContent = state.conflict.label;
+  } else if (state.recording) {
+    badge.classList.add("recording");
+    badge.textContent = "…";
+  } else if (action.key === undefined) {
+    badge.classList.add("muted");
+    badge.textContent = NOT_SET;
+  } else {
+    badge.textContent = keyLabel(action.key, shortcuts.mac);
+  }
+  badge.addEventListener("click", () => { state.onRecord(action.id); });
+  badge.addEventListener("keydown", (event) => {
+    if (!state.recording && !state.conflict) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      state.onCancel();
+      return;
+    }
+    const chord = keyFromEvent(event);
+    if (!chord) return;
+    const label = keyLabel(chord, shortcuts.mac);
+    const held = findShortcutConflict(shortcuts.actions(), chord, action.id);
+    if (held !== null) {
+      state.onConflict(action.id, label, held);
+      return;
+    }
+    state.onSet(action.id, chord);
+  });
+
+  const reset = document.createElement("button");
+  reset.type = "button";
+  reset.className = "reset";
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "reset";
+  const canReset = differsFromDefault(action.key, shipped);
+  const canClear = action.key !== undefined;
+  if (canReset) {
+    reset.textContent = "Reset";
+    reset.addEventListener("click", () => { state.onSet(action.id, "default"); });
+  }
+  if (canClear) {
+    clear.textContent = "Clear";
+    clear.addEventListener("click", () => { state.onSet(action.id, null); });
+  }
+  row.append(name, badge, reset, clear);
+  wrap.append(row);
+  if (state.conflict) {
+    const err = document.createElement("div");
+    err.className = "err pad-xs";
+    err.setAttribute("role", "alert");
+    err.textContent = conflictMessage(state.conflict.label, state.conflict.title);
+    wrap.append(err);
+  }
+  return wrap;
 }
 
 /** Shows the warning at the top of the panels while the store has changes it cannot write. */
@@ -296,10 +410,9 @@ export async function openPreferences(
   canvas: CanvasPrefs,
   saving: SavingPrefs,
   startup: StartupPrefs,
-  actions: readonly Action[],
-  mac: boolean,
+  shortcuts: ShortcutPrefs,
 ): Promise<void> {
-  const { element, panels } = build(layout, canvas, saving, startup, actions, mac);
+  const { element, panels } = build(layout, canvas, saving, startup, shortcuts);
   const stop = warnWhileUnsaved(panels, store);
   await openDialog(parent, {
     title: "Preferences",

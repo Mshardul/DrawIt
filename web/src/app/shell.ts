@@ -6,7 +6,13 @@ import { attachLabelInput } from "../connectors/label-input.ts";
 import { attachReattachInput } from "../connectors/reattach-input.ts";
 import { openExportDialog } from "../export/dialog.ts";
 import { attachEditInput } from "../edit/input.ts";
-import { dispatchKey, editorActions } from "./actions.ts";
+import { dispatchKey, editorActions, type ActionKey } from "./actions.ts";
+import {
+  readShortcutOverrides,
+  resolveActionKeys,
+  shortcutDefaults,
+  type ShortcutOverride,
+} from "./shortcut-keys.ts";
 import { installKeyGuard, openDialog, openNotice } from "./dialog.ts";
 import { CanvasPointer } from "./pointer.ts";
 import { isTextEntry } from "./text-entry.ts";
@@ -1041,7 +1047,7 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     const box = canvas.getBoundingClientRect();
     setView(zoomAt(view, { x: box.width / 2, y: box.height / 2 }, factor));
   };
-  const actions = editorActions({
+  const bareActions = editorActions({
     save: () => { void shell.save(); },
     undo: () => { if (session.file?.history.undo()) refresh(); },
     redo: () => { if (session.file?.history.redo()) refresh(); },
@@ -1067,6 +1073,17 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     openPreferences: () => { showPreferences(); },
     toggleShown: (part) => { layout.setShown(part, !layout.shown(part)); },
   });
+  let shortcutOverrides = new Map<string, ActionKey | null>();
+  let actions = resolveActionKeys(bareActions, shortcutDefaults, shortcutOverrides);
+  const rebuildActions = (): void => {
+    actions = resolveActionKeys(bareActions, shortcutDefaults, shortcutOverrides);
+  };
+  const setShortcutOverride = (id: string, value: ShortcutOverride): void => {
+    if (value === "default") shortcutOverrides.delete(id);
+    else shortcutOverrides.set(id, value);
+    rebuildActions();
+    void preferences.patch({ shortcuts: { [id]: value } });
+  };
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   installTooltips(root, (id) => {
     const key = actions.find((action) => action.id === id)?.key;
@@ -1572,7 +1589,14 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
   };
   importButton.addEventListener("click", () => { void bringFile(); });
   folderButton.addEventListener("click", () => { void browseFor(); });
-  const showPreferences = (): void => { void openPreferences(root, preferences, layout, canvasPrefs, savingPrefs, startupPrefs, actions, mac); };
+  const showPreferences = (): void => {
+    void openPreferences(root, preferences, layout, canvasPrefs, savingPrefs, startupPrefs, {
+      actions: () => actions,
+      defaults: shortcutDefaults,
+      setOverride: setShortcutOverride,
+      mac,
+    });
+  };
   pillPreferences.addEventListener("click", showPreferences);
   barPreferences.addEventListener("click", showPreferences);
   pillHome.addEventListener("click", () => { void closeToLanding(); });
@@ -1601,6 +1625,8 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
   setWheel(readWheel(stored["wheel"]));
   autosaveSettings = readAutosave(stored["autosave"]);
   launchOpen = readLaunch(stored["launch"]);
+  shortcutOverrides = readShortcutOverrides(stored["shortcuts"]);
+  rebuildActions();
   prefsReady = true;
   placeStatus();
   session.info = await storage.currentWorkspace();

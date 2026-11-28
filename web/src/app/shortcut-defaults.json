@@ -1,0 +1,24 @@
+{
+  "save": { "key": "s", "mod": true },
+  "undo": { "key": "z", "mod": true, "shift": false, "alt": false },
+  "redo": { "key": "z", "mod": true, "shift": true, "alt": false },
+  "grid": { "key": "g", "shift": false, "alt": false },
+  "snap": { "key": "g", "shift": true, "alt": false },
+  "zoom-in": [
+    { "key": "=", "mod": true, "alt": false },
+    { "key": "+", "mod": true, "alt": false }
+  ],
+  "zoom-out": { "key": "-", "mod": true, "alt": false },
+  "zoom-reset": { "key": "0", "mod": true, "alt": false },
+  "zoom-fit": { "key": "1", "code": "Digit1", "shift": true, "alt": false },
+  "zoom-selection": { "key": "2", "code": "Digit2", "shift": true, "alt": false },
+  "tool-select": { "key": "v", "alt": false },
+  "tool-hand": { "key": "h", "alt": false },
+  "tool-line": { "key": "l", "alt": false },
+  "tool-arrow": { "key": "a", "alt": false },
+  "tool-frame": { "key": "f", "alt": false },
+  "tool-rect": { "key": "r", "alt": false },
+  "tool-ellipse": { "key": "o", "alt": false },
+  "tool-text": { "key": "t", "alt": false },
+  "tool-image": { "key": "i", "alt": false }
+}
