@@ -70,6 +70,11 @@ describe("placing a shape", () => {
     expect(place(taken, "arch.server", { x: 0, y: 0 }).id).toBe("server-3");
   });
 
+  it("places a lifeline with a dashed stroke", () => {
+    const { id, document } = place(doc(), "seq.lifeline", { x: 40, y: 40 });
+    expect(document.style.overrides).toContainEqual({ id, props: { dash: "dashed" } });
+  });
+
   it("writes a file that reads back to the same document", () => {
     const { document } = place(doc(), "arch.database", { x: 300, y: 200 });
     expect(writeDiagram(readDiagram(writeDiagram(document)).document)).toBe(writeDiagram(document));

@@ -23,7 +23,7 @@ All of the following ship in v1.
 
 **Canvas and navigation**
 
-1. Infinite canvas: pan (hand tool, space-drag, trackpad), zoom (pinch, Cmd/Ctrl +/−, zoom to fit, zoom to selection with Shift+2).
+1. Infinite canvas: pan (hand tool, space-drag, trackpad), zoom (pinch, Cmd/Ctrl +/−, zoom to fit, zoom to selection with Shift+2). A two-finger swipe pans and does not navigate back or pull to refresh. The zoom buttons and Cmd/Ctrl plus and minus zoom at the pointer when it is over the canvas, and at the centre of the window when it is not. Reset zoom and zoom to fit keep their own anchors.
 2. Grid on/off, snap on/off.
 
 **Creating and editing**
@@ -227,6 +227,7 @@ Style holds all appearance.
 
 - **Values:** `radius` applies to the built-in rectangle and to text boxes; a pack shape takes its corners from its cut lines.
   - `dash` is `solid`, `dashed` or `dotted`.
+  - `head-start` and `head-end` are `arrow`, `open`, `dot` or `none`. `arrow` is a filled triangle. `open` is that triangle with no fill.
   - A gradient `fill` is written as one quoted string, `"linear(<angle>, <stop>, <stop>…)"`: an angle in degrees and two or more stops. A stop is a colour or a colour token, optionally followed by a position from 0 to 1 (`$accent 0.7`); a stop with no position is spaced evenly between its neighbours.
   - `shadow` is one quoted string, `"<dx> <dy> <blur> <colour>"`, one per element; the colour may be a token.
   - The formatter prints these strings with one space after each comma or between fields, an integer angle, positions and numbers without trailing zeros, and colours and tokens as written. A value that does not parse is kept as written and skipped when drawing.
@@ -237,7 +238,7 @@ Style holds all appearance.
 | Stroke | `stroke`, `stroke-width`, `dash`, `radius` |
 | Effects | `shadow` |
 | Text | `font`, `size`, `weight`, `italic`, `underline`, `color`, `align`, `line-height` |
-| Edge | `route` (`straight`, `elbow`), `head-start`, `head-end` (`arrow`, `dot`, `none`) |
+| Edge | `route` (`straight`, `elbow`), `head-start`, `head-end` (`arrow`, `open`, `dot`, `none`) |
 
 - **Fonts:** three font families bundled with DrawIt (Open Font License): Inter, Source Serif 4 and JetBrains Mono, each with regular, bold and italic; no other fonts. Exports embed the fonts they use. No font CDN.
 - **Plugin properties (after v1):** code plugins register additional typed properties. In v1 the properties are the ones listed here, and the validator knows each of them.
@@ -274,7 +275,6 @@ Every save produces the same bytes for the same diagram.
 - `icon <id> icon=<pack.name>`: an icon from an icon pack.
 - `chart <id> type=chart.<kind> [title=…] { row <label> <value…> }`, with `data="assets/<file>.csv"` for larger datasets. A chart is one element in layout.
 - `rotate=<degrees>` in layout.
-- Rich text in text boxes: a Markdown subset (`**bold**`, `*italic*`, `__underline__`, line breaks) plus Pandoc-style spans, where `[42%]{.accent}` applies a class and `[text]{color="#f00"}` applies a raw override. Spans are applied last in the resolution order.
 
 ## 5. Editor
 
@@ -284,7 +284,7 @@ A minimal canvas with two docked panels, a floating toolbar and two small floati
 
 - **File pill:** one small pill at the top right of the canvas with Home, the file name, the save state, undo, redo, Export and a Preferences button. The save state is a button: clicking Not saved saves.
 - **Toolbar:** a floating pill, at the bottom centre by default, with select, hand, rectangle, ellipse, line, arrow, text, frame and image. A grip at its left end moves it anywhere inside the canvas, and a double-click on the grip returns it to the bottom centre. Hand pans by dragging; holding Space pans for as long as it is held. The keys are S, H, R, O, L, A, T, F and I, and the text tool places a text box with a click and edits it.
-- **Left panel:** the shape library, open by default. Its shapes are grouped by category, each a drawn tile whose name appears on hover. Search matches names and tags.
+- **Left panel:** open by default, with Shapes and Outline tabs. Shapes is the library: shapes grouped by category, each a drawn tile whose name appears on hover. Search matches names and tags. Arming a tile presses that tile only; another tile that places the same shape stays unpressed. The toolbar's rectangle and ellipse tools press the tiles named Rectangle and Ellipse. Outline lists every element in layout order, back to front: nodes, edges, text, images and frames. A row shows the label, or the text, or the id. A click selects the way a canvas click does, and the canvas selection highlights those rows and scrolls them into view. A double-click edits the text. A right-click or two-finger click opens the context menu. Rows are not dragged.
 - **Panel width:** the edge of each panel drags to resize it, between 180 and 360 px, and dragging never leaves the canvas under 480 px. When the window shrinks, the panels shrink toward their minimum before the canvas goes below 480 px, and below that the canvas shrinks. A double-click on an edge restores the default width, 224 px for the library and 200 px for the properties panel.
 - **Right panel:** open by default; properties of the current selection: fill, stroke, text, arrange, position, size. Position shows the bounding box of the selection, and size shows only for a single unlocked element that is not an edge.
 - **Status pill:** a small pill at the top left of the canvas with zoom, cursor position, and the grid and snap toggles. When it and the file pill do not fit on one row with a gap between them it drops the cursor position, and when the short form does not fit either it is hidden.
@@ -297,10 +297,14 @@ A minimal canvas with two docked panels, a floating toolbar and two small floati
 
 ### 5.2 Canvas and selection
 
-- Click, shift- or Cmd/Ctrl-click and drag-box selection; select all.
-- Move and resize with handles. Arrow keys nudge 1px, or 10px with Shift.
-- Snapping to the grid.
-- Elements move together by multi-selecting them. Dropping an element over another changes neither.
+- Click, shift- or Cmd/Ctrl-click and drag-box selection; select all. Shift, Cmd or Ctrl on a press still changes the selection, and once the pointer moves past the drag threshold that selection moves. If the modifier click removes the element under the pointer from the selection, the drag does not start.
+- Move and resize with handles. Arrow keys nudge 1px, or 10px with Shift. Nudge is not an action in the action table.
+- Snapping to the grid. While moving or resizing, alignment to another element's left, centre or right, and the same three on the vertical, is drawn and the drag snaps to it. An equal gap is drawn as a hint with the size of the gap and does not move the shape. When grid snap is on, the grid wins and only an exact alignment is drawn. Holding Alt skips the snap. Guides are drawn by the editor and are not part of the file or an export.
+- The element under the pointer is drawn with a mark from the same hit test as a click. The mark is hidden while a drag is underway, and while a marquee, an edge draft or a shape draft is on the canvas. It is not written to the file.
+- Right-click or a two-finger click on the canvas or an outline row opens the editor's menu for the selection, built from the selection's actions. A right-click on an element that is not selected selects it first. Ctrl-click stays add-to-selection. The browser's menu is not used.
+- Delete, duplicate, lock, select inside, select all, align, distribute, bring to front and send to back are actions. Copy style and paste style copy the resolved fill, stroke (including dash) and text of one element onto the selection, and on an edge also the two heads, as one undo step. Properties the target does not have are skipped. The style is held in the app. Copy with more than one element selected does nothing.
+- Distribute leaves a locked element where it is. The unlocked elements are spaced in the gaps between the first, each locked element and the last.
+- Elements move together by multi-selecting them. Dropping an element over another changes neither. Duplicate and paste append the copies in layout order, so stacking matches the order on screen.
 - **Select inside:** a command selects every element fully inside the selected shape or frame, so a container can be moved or copied with its contents. Edges with both ends among the selected elements are included; locked elements are skipped. A boundary, such as a subnet or a swimlane, is an ordinary shape drawn behind its contents.
 - Locked elements cannot be moved, resized, deleted or restyled, and drag-box and select all skip them; a click still selects one. The style panel shows the lock state and can lock and unlock the selection.
 - A drag is transient until release and commits as one command.
@@ -438,21 +442,11 @@ Each budget is an automated test against generated 500-element files.
 
 ## 9. After v1
 
-- **v1.1:**
-  - Sequence diagrams: lifelines, activation bars, sync/async/return messages, notes, fragment boxes, as a shape pack.
-  - UML and ERD shapes: class, interface, enum, package, component, actor, use case, state, activity nodes, note, entity tables and crow's-foot notation, with their text in text boxes.
-  - Visual diff of any two diagram files in the workspace, without git: a pure `diff(docA, docB)` returning typed changes keyed by ID, shown side by side or as a colour-coded overlay with a change list. Renamed IDs appear as a removal plus an addition.
-  - Export and import of a bundle (zip) with the `.drawit.kdl` file, its `assets/` folder and a manifest of pack and plugin versions.
-  - Rotation of shapes, text and images.
-  - Alignment guides and equal-spacing hints while dragging.
-  - Rich text in text boxes, with mixed styles inside one box.
-  - Copy style / paste style.
-  - Stacking order commands: bring to front and send to back, as buttons in the Arrange group of the right panel.
-  - Outline list: a tab in the left sidebar listing every element in z-order.
-  - Several diagrams open at once, the same or different ones, in tabs or windows, each with its own workspace.
-- **v2, prioritised:** presentation mode (frames as slides), find text on the canvas (Cmd/Ctrl+F), links on shapes (to a URL or another workspace file).
-- **v2:** `.drawio` import, dark mode, code view of the file with diagnostics for hand edits, curved routing, multiple themes, freehand ink, class/ERD compartments with per-field editing.
-- **Plugins and breadth:** plugin API for code extensions, icon packs, charts, auto-layout (ELK), Mermaid and D2 import, PDF export, templates.
-- **Much later:** animation, Visio/Lucidchart import, peer-to-peer real-time collaboration, vendor icon packs (subject to licence review).
-- **Not scheduled:** persistent groups, printing, importing shape packs from the UI, system fonts, version history, review comments, touch and tablet support, non-English text and UI translations, a desktop app wrapper, git integration, a command-line diff, merging.
+Work after the v1 slice, ordered by priority. Planned shape packs are listed in `docs/planned-shapes.md` and can be built in parallel. Planned templates are listed in `docs/planned-templates.md` and can be built in parallel the same way.
+
+- **P3:** find text on the canvas (Cmd/Ctrl+F); links on shapes (URL or another workspace file); persistent groups; deep UML shapes; deep ERD shapes (see `docs/planned-shapes.md`).
+- **P4:** real screenshots on the landing page; rotation of shapes, text and images; export/import bundle (zip of `.drawit.kdl`, `assets/` and a pack/plugin version manifest); presentation mode (frames as slides); `.drawio` import; class/ERD per-field editing; generic icon packs; vendor icon packs after licence review; printing; templates from the catalog.
+- **P5:** curved edge routing; animation.
+- **Post v1:** several diagrams open at once (tabs or windows, each with its own workspace); code view of the file with diagnostics for hand edits; freehand ink; plugin API for code extensions; charts; auto-layout (ELK); Mermaid and D2 import; PDF export; Visio/Lucidchart import; peer-to-peer real-time collaboration; importing shape packs from the UI; review comments; non-English text and UI translations; desktop app wrapper; merging; touch and tablet support.
+- **Not planned:** visual diff; rich text; dark mode; multiple themes; system fonts; version history; git integration; command-line diff.
 - **Never:** accounts and cloud sync.

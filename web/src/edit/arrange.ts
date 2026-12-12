@@ -59,26 +59,34 @@ export function alignCommand(doc: DiagramDocument, measurer: TextMeasurer, ids: 
 
 /**
  * Spaces three or more elements so the gaps between neighbours along the axis are equal. The
- * first and last by position stay where they are. Locked elements are left out of the spacing.
- * Null if fewer than three can move or the gaps are already equal.
+ * first and last by position stay where they are, and so does a locked element. The others are
+ * spaced in the gaps between those fixed ones. Null if fewer than three are selected or nothing moves.
  */
 export function distributeCommand(doc: DiagramDocument, measurer: TextMeasurer, ids: readonly string[], axis: Axis): Command | null {
   const horizontal = axis === "horizontal";
   const start = (b: DrawnBox): number => (horizontal ? b.x : b.y);
   const size = (b: DrawnBox): number => (horizontal ? b.w : b.h);
-  const boxes = selectedBoxes(doc, measurer, ids)
-    .filter((b) => !b.locked)
-    .sort((a, b) => start(a) - start(b));
-  const first = boxes[0];
-  const last = boxes.at(-1);
-  if (boxes.length < 3 || !first || !last) return null;
-  const gap = (start(last) + size(last) - start(first) - boxes.reduce((sum, b) => sum + size(b), 0)) / (boxes.length - 1);
+  const boxes = selectedBoxes(doc, measurer, ids).sort((a, b) => start(a) - start(b) || a.element.id.localeCompare(b.element.id));
+  if (boxes.length < 3) return null;
+  const anchor = (index: number): boolean => index === 0 || index === boxes.length - 1 || boxes[index]?.locked === true;
   const deltas = new Map<DrawnBox, { dx: number; dy: number }>();
-  let at = start(first);
-  for (const b of boxes) {
-    const shift = Math.round(at) - start(b);
-    deltas.set(b, horizontal ? { dx: shift, dy: 0 } : { dx: 0, dy: shift });
-    at += size(b) + gap;
+  let index = 0;
+  while (index < boxes.length - 1) {
+    let next = index + 1;
+    while (next < boxes.length && !anchor(next)) next++;
+    const lead = boxes[index];
+    const tail = boxes[next];
+    const between = boxes.slice(index + 1, next);
+    if (lead && tail && between.length > 0) {
+      const gap = (start(tail) - (start(lead) + size(lead)) - between.reduce((sum, b) => sum + size(b), 0)) / (between.length + 1);
+      let at = start(lead) + size(lead) + gap;
+      for (const b of between) {
+        const shift = Math.round(at) - start(b);
+        deltas.set(b, horizontal ? { dx: shift, dy: 0 } : { dx: 0, dy: shift });
+        at += size(b) + gap;
+      }
+    }
+    index = next;
   }
   return moves(doc, deltas);
 }

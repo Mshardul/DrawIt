@@ -59,7 +59,7 @@ function build(spec: Spec): PropertyDef {
 const DASH = ["solid", "dashed", "dotted"] as const;
 const ALIGN = ["left", "center", "right"] as const;
 const ROUTE = ["straight", "elbow"] as const;
-const HEAD = ["arrow", "dot", "none"] as const;
+const HEAD = ["arrow", "open", "dot", "none"] as const;
 
 /** In display order. */
 export const PROPERTIES: readonly PropertyDef[] = [

@@ -55,8 +55,8 @@ describe("library search", () => {
   const find = (query: string): string[] => searchEntries(libraryEntries(loader), query).map((e) => e.shape);
 
   it("returns everything for an empty or blank query", () => {
-    expect(find("")).toHaveLength(12);
-    expect(find("   ")).toHaveLength(12);
+    expect(find("")).toHaveLength(14);
+    expect(find("   ")).toHaveLength(14);
   });
 
   it("matches part of a name, ignoring case", () => {
@@ -80,12 +80,14 @@ describe("library search", () => {
 });
 
 describe("library aliases", () => {
-  it("lists Class under UML as rect, Use case as ellipse, Decision as core.decision, State as core.rounded-rect", () => {
+  it("lists Class under UML as rect, Use case as ellipse, Decision as core.decision, State and Activity as core.rounded-rect, Merge as core.decision", () => {
     const uml = groupByCategory(libraryEntries(loader)).find((g) => g.category === "UML")?.entries ?? [];
     expect(uml).toContainEqual({ shape: "rect", name: "Class", category: "UML", tags: expect.arrayContaining(["class"]), builtIn: true });
     expect(uml).toContainEqual({ shape: "ellipse", name: "Use case", category: "UML", tags: expect.arrayContaining(["use-case"]), builtIn: true });
     expect(uml).toContainEqual({ shape: "core.decision", name: "Decision", category: "UML", tags: expect.arrayContaining(["decision"]), builtIn: false });
     expect(uml).toContainEqual({ shape: "core.rounded-rect", name: "State", category: "UML", tags: expect.arrayContaining(["state"]), builtIn: false });
+    expect(uml).toContainEqual({ shape: "core.rounded-rect", name: "Activity", category: "UML", tags: expect.arrayContaining(["activity"]), builtIn: false });
+    expect(uml).toContainEqual({ shape: "core.decision", name: "Merge", category: "UML", tags: expect.arrayContaining(["merge"]), builtIn: false });
   });
 
   it("lists Entity, Relationship and Attribute under ERD as rect, core.decision and ellipse", () => {

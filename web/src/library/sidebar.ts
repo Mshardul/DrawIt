@@ -11,12 +11,14 @@ export interface LibrarySidebarHost {
   measurer: TextMeasurer;
   /** A shape was clicked. */
   onPick(entry: LibraryEntry): void;
+  /** The outline list, shown on its own tab. */
+  outline: HTMLElement;
 }
 
 export interface LibrarySidebar {
   element: HTMLElement;
-  /** Marks the entry for `shape` as the armed one; null marks none. */
-  setArmed(shape: string | null): void;
+  /** Marks the tile that was clicked; null marks none. Other tiles that share its shape stay unpressed. */
+  setArmed(name: string | null): void;
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -29,13 +31,36 @@ export function createLibrarySidebar(host: LibrarySidebarHost): LibrarySidebar {
   const element = document.createElement("aside");
   element.className = "library";
   element.setAttribute("aria-label", "Shapes");
+  const tabs = document.createElement("div");
+  tabs.className = "library-tabs";
+  tabs.setAttribute("role", "tablist");
+  const shapesTab = document.createElement("button");
+  const outlineTab = document.createElement("button");
+  for (const [button, label] of [[shapesTab, "Shapes"], [outlineTab, "Outline"]] as const) {
+    button.type = "button";
+    button.className = "library-tab";
+    button.setAttribute("role", "tab");
+    button.textContent = label;
+  }
+  tabs.append(shapesTab, outlineTab);
   const search = document.createElement("input");
   search.type = "search";
   search.placeholder = "Search shapes";
   search.ariaLabel = "Search shapes";
   const list = document.createElement("div");
-  element.append(search, list);
+  host.outline.hidden = true;
+  element.append(tabs, search, list, host.outline);
   let armed: string | null = null;
+  const showTab = (outline: boolean): void => {
+    shapesTab.setAttribute("aria-selected", String(!outline));
+    outlineTab.setAttribute("aria-selected", String(outline));
+    search.hidden = outline;
+    list.hidden = outline;
+    host.outline.hidden = !outline;
+  };
+  shapesTab.addEventListener("click", () => { showTab(false); });
+  outlineTab.addEventListener("click", () => { showTab(true); });
+  showTab(false);
 
   const seen = new IntersectionObserver((changes) => {
     for (const change of changes) {
@@ -61,7 +86,8 @@ export function createLibrarySidebar(host: LibrarySidebarHost): LibrarySidebar {
     setTip(item, entry.name);
     item.setAttribute("aria-label", entry.name);
     item.dataset["shape"] = entry.shape;
-    item.setAttribute("aria-pressed", String(entry.shape === armed));
+    item.dataset["name"] = entry.name;
+    item.setAttribute("aria-pressed", String(entry.name === armed));
     item.append(preview);
     item.addEventListener("click", () => { host.onPick(entry); });
     seen.observe(preview);
@@ -97,9 +123,9 @@ export function createLibrarySidebar(host: LibrarySidebarHost): LibrarySidebar {
 
   return {
     element,
-    setArmed(shape) {
-      armed = shape;
-      for (const item of list.querySelectorAll<HTMLElement>(".library-item")) item.setAttribute("aria-pressed", String(item.dataset["shape"] === shape));
+    setArmed(name) {
+      armed = name;
+      for (const item of list.querySelectorAll<HTMLElement>(".library-item")) item.setAttribute("aria-pressed", String(item.dataset["name"] === name));
     },
   };
 }

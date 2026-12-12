@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editorActions, type Action, type ActionHost } from "./actions.ts";
+import { editorActions, type Action, type ActionHost, type SelectionHost } from "./actions.ts";
 import { filterShortcutList, shortcutList } from "./shortcut-list.ts";
 
 function host(): ActionHost {
@@ -8,6 +8,18 @@ function host(): ActionHost {
     save: noop, undo: noop, redo: noop, toggleGrid: noop, toggleSnap: noop,
     zoomIn: noop, zoomOut: noop, resetZoom: noop, zoomToFit: noop, zoomToSelection: noop,
     setTool: noop, canEdit: () => true, openPreferences: noop, toggleShown: noop,
+    selection: selection(),
+  };
+}
+
+function selection(): SelectionHost {
+  const noop = (): void => {};
+  const no = (): boolean => false;
+  return {
+    canDelete: no, delete: noop, canDuplicate: no, duplicate: noop, canLock: no, lock: noop,
+    canSelectInside: no, selectInside: noop, canSelectAll: no, selectAll: noop,
+    canAlign: no, align: noop, canDistribute: no, distribute: noop, canStack: no, stack: noop,
+    canCopyStyle: no, copyStyle: noop, canPasteStyle: no, pasteStyle: noop,
   };
 }
 

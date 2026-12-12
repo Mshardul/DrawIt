@@ -42,6 +42,13 @@ describe("edge heads", () => {
     expect(headShape("dot", horizontal, "end")).toEqual({ kind: "dot", centre: { x: 100 + DOT_RADIUS, y: 0 }, r: DOT_RADIUS });
   });
 
+  it("an open head is the same triangle as an arrow", () => {
+    const arrow = headShape("arrow", horizontal, "end");
+    const open = headShape("open", horizontal, "end");
+    expect(open?.kind).toBe("open");
+    expect(open && "points" in open ? open.points : null).toEqual(arrow && "points" in arrow ? arrow.points : null);
+  });
+
   it("a path of one point, or points all the same, has no direction and so no head", () => {
     expect(headShape("arrow", [{ x: 5, y: 5 }], "end")).toBeNull();
     expect(headShape("arrow", [{ x: 5, y: 5 }, { x: 5, y: 5 }], "end")).toBeNull();

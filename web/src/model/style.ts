@@ -8,7 +8,7 @@ export type TokenRef = `$${string}`;
 export type Styled<T> = T | TokenRef;
 
 export type Route = "straight" | "elbow";
-export type ArrowHead = "arrow" | "dot" | "none";
+export type ArrowHead = "arrow" | "open" | "dot" | "none";
 
 /** Properties of the style groups. All optional. */
 export interface StyleProps {

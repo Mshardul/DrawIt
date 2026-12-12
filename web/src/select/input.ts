@@ -1,4 +1,4 @@
-// Pointer and key input for selection: click, shift/Cmd/Ctrl-click, drag-box, select all, clear.
+// Pointer and key input for selection: click, shift/Cmd/Ctrl-click, drag-box and clear.
 // The selection lives in the open file's history (so undo restores it); this module only changes it.
 import type { Box } from "../render/boxes.ts";
 import { EDGE_HANDLE_SELECTOR } from "../render/overlay.ts";
@@ -6,7 +6,7 @@ import type { TextMeasurer } from "../text/measure.ts";
 import type { Tool } from "../app/tool.ts";
 import { screenToWorld, type View } from "../view/view.ts";
 import type { OpenFile } from "../app/workspace.ts";
-import { clickSelection, hitTest, idsInRect, selectAll } from "./select.ts";
+import { clickSelection, hitTest, idsInRect } from "./select.ts";
 
 /** Pointer travel (screen px) before a press on empty canvas becomes a drag-box. */
 const DRAG_THRESHOLD = 3;
@@ -83,10 +83,7 @@ export function attachSelectInput(host: SelectInputHost): () => void {
     const file = host.getFile();
     const t = event.target;
     if (!file || t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return;
-    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "a") {
-      event.preventDefault();
-      select(file, selectAll(file.document, host.measurer));
-    } else if (event.key === "Escape") {
+    if (event.key === "Escape") {
       select(file, []);
     }
   };

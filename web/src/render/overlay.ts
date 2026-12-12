@@ -7,6 +7,7 @@ import { edgeLabelLayout } from "../connectors/label.ts";
 import type { DiagramDocument, Point } from "../model/index.ts";
 import type { TextMeasurer } from "../text/measure.ts";
 import { type Box, drawnBoxes, stackOrder } from "./boxes.ts";
+import type { DragGuides } from "../move/guides.ts";
 import { handlesFor } from "../move/transform.ts";
 import type { SvgNode } from "./describe.ts";
 
@@ -33,6 +34,8 @@ export function describeOverlay(
   marquee: Box | null,
   scale = 1,
   draft: Point[] | null = null,
+  hover: string | null = null,
+  guides: DragGuides | null = null,
 ): SvgNode[] {
   const selected = new Set(selection);
   const boxes = new Map(drawnBoxes(doc, measurer).map((b) => [b.element.id, b]));
@@ -92,5 +95,49 @@ export function describeOverlay(
     const points = draft.map((p) => `${String(p.x)},${String(p.y)}`).join(" ");
     out.push(node({ "data-id": "edge-draft", class: "draft", points, fill: "none" }, "polyline"));
   }
+  if (hover && !selected.has(hover)) {
+    const b = boxes.get(hover);
+    const edge = routedEdges(doc, measurer, new Set([hover])).get(hover);
+    if (b) out.push(node({ "data-id": `hover-${hover}`, class: "hover", x: b.x, y: b.y, width: b.w, height: b.h, fill: "none" }));
+    else if (edge) {
+      const points = edge.points.map((p) => `${String(p.x)},${String(p.y)}`).join(" ");
+      out.push(node({ "data-id": `hover-${hover}`, class: "hover", points, fill: "none" }, "polyline"));
+    }
+  }
+  guides?.lines.forEach((line, i) => {
+    const pad = 8 / scale;
+    const vertical = line.axis === "x";
+    out.push(node({
+      "data-id": `guide-${String(i)}`,
+      class: "guide",
+      x1: vertical ? line.at : line.from - pad,
+      y1: vertical ? line.from - pad : line.at,
+      x2: vertical ? line.at : line.to + pad,
+      y2: vertical ? line.to + pad : line.at,
+    }, "line"));
+  });
+  guides?.spacing.forEach((hint, i) => {
+    out.push(node({
+      "data-id": `gap-${String(i)}`,
+      class: "guide",
+      x1: hint.x1,
+      y1: hint.y1,
+      x2: hint.x2,
+      y2: hint.y2,
+    }, "line"));
+    out.push({
+      tag: "text",
+      attrs: {
+        "data-id": `gap-label-${String(i)}`,
+        class: "guide-gap",
+        x: (hint.x1 + hint.x2) / 2,
+        y: (hint.y1 + hint.y2) / 2,
+        "font-size": 11 / scale,
+        "text-anchor": "middle",
+      },
+      children: [],
+      text: String(hint.gap),
+    });
+  });
   return out;
 }

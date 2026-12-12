@@ -5,7 +5,13 @@ import { attachBendInput } from "../connectors/bend-input.ts";
 import { attachLabelInput } from "../connectors/label-input.ts";
 import { attachReattachInput } from "../connectors/reattach-input.ts";
 import { openExportDialog } from "../export/dialog.ts";
-import { attachEditInput } from "../edit/input.ts";
+import { alignCommand, arrangeAvailability, distributeCommand } from "../edit/arrange.ts";
+import { duplicateCommand } from "../edit/duplicate.ts";
+import { deleteCommand } from "../edit/delete.ts";
+import { toggleLockCommand } from "../edit/lock.ts";
+import { selectInside } from "../edit/select-inside.ts";
+import { stackAvailability, stackCommand } from "../edit/stacking.ts";
+import { copyStyle, pasteStyleCommand } from "../edit/style-clipboard.ts";
 import { dispatchKey, editorActions, type ActionKey } from "./actions.ts";
 import {
   clearShortcutOverridePatch,
@@ -22,7 +28,10 @@ import { attachPlaceInput } from "../library/input.ts";
 import { newShapeCommand, type PlacedShape } from "../library/place.ts";
 import { newFrameCommand } from "../frames/place.ts";
 import { createLibrarySidebar } from "../library/sidebar.ts";
-import type { DiagramDocument, Point } from "../model/index.ts";
+import { createOutlineList } from "../outline/list.ts";
+import { openContextMenu } from "./context-menu.ts";
+import { opensAppMenu } from "./menu-gesture.ts";
+import type { DiagramDocument, Point, StyleProps } from "../model/index.ts";
 import type { Box } from "../render/boxes.ts";
 import { countShadowed, describeDefs, SHADOW_DRAG_LIMIT } from "../render/defs.ts";
 import { SHAPE_H, SHAPE_W } from "../render/size.ts";
@@ -37,8 +46,10 @@ import { decodeInBrowser, ImageStore } from "../images/store.ts";
 import { useImages } from "../render/images.ts";
 import { mount, patch } from "../render/mount.ts";
 import { describeOverlay } from "../render/overlay.ts";
+import type { DragGuides } from "../move/guides.ts";
 import { attachTransformInput } from "../move/input.ts";
 import { attachSelectInput } from "../select/input.ts";
+import { clickSelection, contextSelection, hitTest, selectAll } from "../select/select.ts";
 import { type FileInfo, type Preferences, type StorageAdapter, StorageError, writeText } from "../storage/adapter.ts";
 import { bundledLoader } from "../shapes/bundled-packs.ts";
 import type { ColourStore } from "../style/colours.ts";
@@ -48,7 +59,7 @@ import { attachTextEdit, type TextEdit } from "../text/edit.ts";
 import { createTextMeasurer } from "../text/measure.ts";
 import { createTextCommand, newTextId } from "../text/target.ts";
 import { attachViewInput, ZOOM_STEP } from "../view/input.ts";
-import { documentBounds, IDENTITY, screenToWorld, type View, viewTransform, zoomAt, zoomToBounds, zoomToFit } from "../view/view.ts";
+import { documentBounds, IDENTITY, screenToWorld, type View, viewTransform, zoomAt, zoomFocus, zoomToBounds, zoomToFit } from "../view/view.ts";
 import {
   DEFAULT_GRID,
   DEFAULT_WHEEL,
@@ -255,17 +266,43 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     },
   };
   const stylePanel = createStylePanel({ getFile: () => session.file, measurer, refresh: () => { refresh(); }, colours });
+  let textEdit: TextEdit | null = null;
+  let armedName: string | null = null;
+  let closeContextMenu = (): void => {};
+  let openMenuAt = (_x: number, _y: number): void => {};
+  const outline = createOutlineList({
+    onSelect(id, additive) {
+      const file = session.file;
+      if (!file) return;
+      file.history.selection = clickSelection(file.history.selection, id, additive);
+      refresh();
+    },
+    onEdit(id) {
+      textEdit?.edit(id);
+    },
+    onMenu(id, event) {
+      const file = session.file;
+      if (!file) return;
+      event.preventDefault();
+      if (!opensAppMenu(event)) return;
+      file.history.selection = contextSelection(file.history.selection, id);
+      refresh();
+      openMenuAt(event.clientX, event.clientY);
+    },
+  });
   const library = createLibrarySidebar({
     loader: bundledLoader,
     measurer,
+    outline: outline.element,
     onPick: (entry) => {
-      if (tool === "shape" && armed?.shape === entry.shape) {
+      if (tool === "shape" && armedName === entry.name) {
         setTool("select");
         return;
       }
       armed = { shape: entry.shape, size: defaultSize(entry, bundledLoader) };
+      armedName = entry.name;
       setTool("shape");
-      library.setArmed(entry.shape);
+      library.setArmed(entry.name);
     },
   });
   const error = el("div", { className: "error", hidden: true });
@@ -323,7 +360,8 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
   let opening = Promise.resolve();
   // The element whose text an editor is showing; the renderer leaves that text out.
   let editing: string | null = null;
-  let textEdit: TextEdit | null = null;
+  let hover: string | null = null;
+  let guides: DragGuides | null = null;
 
   const showError = (message: string | null): void => {
     error.hidden = message === null;
@@ -332,7 +370,8 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
 
   const drawOverlay = (): void => {
     const doc = preview ?? session.file?.document;
-    mount(overlay, session.file && doc ? describeOverlay(doc, measurer, session.file.history.selection, marquee ?? shapeDraft, view.scale, draft) : []);
+    const shown = preview || marquee || draft || shapeDraft ? null : hover;
+    mount(overlay, session.file && doc ? describeOverlay(doc, measurer, session.file.history.selection, marquee ?? shapeDraft, view.scale, draft, shown, guides) : []);
   };
 
   const redraw = (changed?: ReadonlySet<string>): void => {
@@ -388,6 +427,7 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     undoButton.disabled = session.file?.history.canUndo !== true;
     redoButton.disabled = session.file?.history.canRedo !== true;
     stylePanel.update();
+    outline.update(session.file?.document ?? null, session.file?.history.selection ?? []);
     propertiesEdge.hidden = !panels.propertiesShown || stylePanel.element.hidden;
     const version = session.file?.history.version;
     if (session.file && version !== undefined && version !== seenVersion) {
@@ -570,12 +610,14 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     const chosen: Tool = sameShape || sameTool ? "select" : next;
     if (chosen === "rect" || chosen === "ellipse") {
       armed = { shape: chosen, size: { w: SHAPE_W, h: SHAPE_H } };
+      armedName = chosen === "rect" ? "Rectangle" : "Ellipse";
       tool = "shape";
-      library.setArmed(chosen);
+      library.setArmed(armedName);
     } else {
       tool = chosen;
       if (chosen !== "shape") {
         armed = null;
+        armedName = null;
         library.setArmed(null);
       }
     }
@@ -839,7 +881,6 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     },
     refresh,
   });
-  attachEditInput({ getFile: () => session.file, measurer, refresh });
   attachTransformInput({
     target: canvas,
     getView: () => view,
@@ -852,6 +893,9 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     },
     redraw: (changed) => { redraw(changed); },
     refresh,
+    setGuides: (next) => {
+      guides = next;
+    },
   });
   attachLabelInput({
     target: canvas,
@@ -1038,16 +1082,38 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     pointer.move(screenToWorld(view, { x: event.clientX - rect.left, y: event.clientY - rect.top }));
     const at = pointer.at;
     if (at) cursor.textContent = `${String(Math.round(at.x))}, ${String(Math.round(at.y))}`;
+    const next = session.file && at && !preview && !marquee && !draft && !shapeDraft
+      ? hitTest(session.file.document, measurer, at, view.scale)
+      : null;
+    if (next !== hover) {
+      hover = next;
+      drawOverlay();
+    }
   });
-  canvas.addEventListener("pointerleave", () => { pointer.leave(); });
+  canvas.addEventListener("pointerleave", () => {
+    pointer.leave();
+    hover = null;
+    drawOverlay();
+  });
+  canvas.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    const file = session.file;
+    if (!file || !opensAppMenu(event)) return;
+    const rect = canvas.getBoundingClientRect();
+    const hit = hitTest(file.document, measurer, screenToWorld(view, { x: event.clientX - rect.left, y: event.clientY - rect.top }), view.scale);
+    file.history.selection = contextSelection(file.history.selection, hit);
+    refresh();
+    openMenuAt(event.clientX, event.clientY);
+  });
   zoomOut.addEventListener("click", () => { zoomBy(1 / ZOOM_STEP); });
   zoomIn.addEventListener("click", () => { zoomBy(ZOOM_STEP); });
   gridToggle.addEventListener("change", () => { setGrid({ show: gridToggle.checked }); gridToggle.blur(); });
   snapToggle.addEventListener("change", () => { setGrid({ snap: snapToggle.checked }); snapToggle.blur(); });
-  const zoomBy = (factor: number): void => {
+  const zoomBy = (factor: number, focus?: Point): void => {
     const box = canvas.getBoundingClientRect();
-    setView(zoomAt(view, { x: box.width / 2, y: box.height / 2 }, factor));
+    setView(zoomAt(view, focus ?? zoomFocus(view, pointer.at, { w: box.width, h: box.height }), factor));
   };
+  let copiedStyle: StyleProps | null = null;
   const bareActions = editorActions({
     save: () => { void shell.save(); },
     undo: () => { if (session.file?.history.undo()) refresh(); },
@@ -1056,7 +1122,10 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     toggleSnap: () => { setGrid({ snap: !grid.snap }); },
     zoomIn: () => { zoomBy(ZOOM_STEP); },
     zoomOut: () => { zoomBy(1 / ZOOM_STEP); },
-    resetZoom: () => { zoomBy(1 / view.scale); },
+    resetZoom: () => {
+      const box = canvas.getBoundingClientRect();
+      zoomBy(1 / view.scale, { x: box.width / 2, y: box.height / 2 });
+    },
     zoomToFit: () => { fit(); },
     zoomToSelection: () => {
       const file = session.file;
@@ -1073,6 +1142,102 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     canEdit: () => session.file !== null,
     openPreferences: () => { showPreferences(); },
     toggleShown: (part) => { layout.setShown(part, !layout.shown(part)); },
+    selection: {
+      canDelete: () => session.file !== null && deleteCommand(session.file.document, measurer, session.file.history.selection) !== null,
+      delete: () => {
+        const open = session.file;
+        const command = open && deleteCommand(open.document, measurer, open.history.selection);
+        if (!open || !command) return;
+        open.history.execute(command, { selection: [] });
+        refresh();
+      },
+      canDuplicate: () => session.file !== null && duplicateCommand(session.file.document, measurer, session.file.history.selection) !== null,
+      duplicate: () => {
+        const open = session.file;
+        const copies = open && duplicateCommand(open.document, measurer, open.history.selection);
+        if (!open || !copies) return;
+        open.history.execute(copies.command, { selection: copies.selection });
+        refresh();
+      },
+      canLock: () => session.file !== null && toggleLockCommand(session.file.document, session.file.history.selection) !== null,
+      lock: () => {
+        const open = session.file;
+        const command = open && toggleLockCommand(open.document, open.history.selection);
+        if (!open || !command) return;
+        open.history.execute(command);
+        refresh();
+      },
+      canSelectInside: () => {
+        const open = session.file;
+        return open !== null && selectInside(open.document, measurer, open.history.selection) !== null;
+      },
+      selectInside: () => {
+        const open = session.file;
+        const inside = open && selectInside(open.document, measurer, open.history.selection);
+        if (!open || !inside) return;
+        open.history.selection = inside;
+        refresh();
+      },
+      canSelectAll: () => session.file !== null && selectAll(session.file.document, measurer).length > 0,
+      selectAll: () => {
+        const open = session.file;
+        if (!open) return;
+        open.history.selection = selectAll(open.document, measurer);
+        refresh();
+      },
+      canAlign: (mode) => {
+        const open = session.file;
+        return open !== null && arrangeAvailability(open.document, measurer, open.history.selection).align[mode];
+      },
+      align: (mode) => {
+        const open = session.file;
+        const command = open && alignCommand(open.document, measurer, open.history.selection, mode);
+        if (!open || !command) return;
+        open.history.execute(command);
+        refresh();
+      },
+      canDistribute: (axis) => {
+        const open = session.file;
+        return open !== null && arrangeAvailability(open.document, measurer, open.history.selection).distribute[axis];
+      },
+      distribute: (axis) => {
+        const open = session.file;
+        const command = open && distributeCommand(open.document, measurer, open.history.selection, axis);
+        if (!open || !command) return;
+        open.history.execute(command);
+        refresh();
+      },
+      canStack: (to) => session.file !== null && stackAvailability(session.file.document, session.file.history.selection)[to],
+      stack: (to) => {
+        const open = session.file;
+        const command = open && stackCommand(open.document, open.history.selection, to);
+        if (!open || !command) return;
+        open.history.execute(command);
+        refresh();
+      },
+      canCopyStyle: () => {
+        const open = session.file;
+        const id = open?.history.selection[0];
+        return open !== null && open.history.selection.length === 1 && id !== undefined && copyStyle(open.document, id) !== null;
+      },
+      copyStyle: () => {
+        const open = session.file;
+        const id = open?.history.selection.length === 1 ? open.history.selection[0] : undefined;
+        if (!open || id === undefined) return;
+        copiedStyle = copyStyle(open.document, id);
+      },
+      canPasteStyle: () => {
+        const open = session.file;
+        return copiedStyle !== null && open !== null && pasteStyleCommand(open.document, open.history.selection, copiedStyle) !== null;
+      },
+      pasteStyle: () => {
+        const open = session.file;
+        const command = copiedStyle && open ? pasteStyleCommand(open.document, open.history.selection, copiedStyle) : null;
+        if (!open || !command) return;
+        open.history.execute(command);
+        refresh();
+      },
+    },
   });
   let shortcutOverrides = new Map<string, ActionKey | null>();
   let actions = resolveActionKeys(bareActions, shortcutDefaults, shortcutOverrides);
@@ -1092,6 +1257,10 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     if (Object.keys(patch).length > 0) void preferences.patch({ shortcuts: patch });
   };
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  openMenuAt = (x, y) => {
+    closeContextMenu();
+    closeContextMenu = openContextMenu(root, x, y, actions, mac);
+  };
   installTooltips(root, (id) => {
     const key = actions.find((action) => action.id === id)?.key;
     return key ? keyLabel(key, mac) : "";

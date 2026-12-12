@@ -30,5 +30,7 @@ export function placementBox(from: Point, to: Point | null, size: Size, grid: nu
 export function newShapeCommand(doc: DiagramDocument, placed: PlacedShape, from: Point, to: Point | null, grid: number): { command: Command; id: string } {
   const id = unusedId(doc.elements, placed.shape.replace(/^[^.]+\./, ""));
   const box = placementBox(from, to, placed.size, grid);
-  return { command: { type: "add", items: [{ element: { kind: "node", id, shape: placed.shape }, layout: { id, ...box } }] }, id };
+  const add: Command = { type: "add", items: [{ element: { kind: "node", id, shape: placed.shape }, layout: { id, ...box } }] };
+  if (placed.shape !== "seq.lifeline") return { command: add, id };
+  return { command: { type: "batch", commands: [add, { type: "setStyle", target: { kind: "el", id }, set: { dash: "dashed" } }] }, id };
 }

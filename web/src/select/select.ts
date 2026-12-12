@@ -112,6 +112,12 @@ export function hitTest(doc: DiagramDocument, measurer: TextMeasurer, p: Pt, sca
   return null;
 }
 
+/** The selection a right-click opens the menu for: the element under the pointer, or the selection already there. */
+export function contextSelection(selection: string[], hit: string | null): string[] {
+  if (hit === null || selection.includes(hit)) return selection;
+  return [hit];
+}
+
 /**
  * The selection after a click on `hit` (null for empty canvas). A plain click selects one element
  * and an empty click clears; an additive click (shift or Cmd/Ctrl) toggles. A plain click on an

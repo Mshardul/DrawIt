@@ -1,3 +1,5 @@
+import type { AlignMode, Axis } from "../edit/arrange.ts";
+import type { StackTo } from "../edit/stacking.ts";
 import { LAYOUT_PARTS, PART_NAMES, type LayoutPart } from "./layout.ts";
 import type { Tool } from "./tool.ts";
 
@@ -19,6 +21,10 @@ export interface Action {
   key?: ActionKey | readonly ActionKey[];
   /** Save still runs while a text field is focused. */
   duringTyping?: boolean;
+  /** Stop the browser from taking the key even when the action cannot run. */
+  swallow?: boolean;
+  /** Shown in the menu for the selection. */
+  menu?: boolean;
   enabled: () => boolean;
   run: () => void;
 }
@@ -48,6 +54,30 @@ export interface ActionHost {
   canEdit(): boolean;
   openPreferences(): void;
   toggleShown(part: LayoutPart): void;
+  selection: SelectionHost;
+}
+
+export interface SelectionHost {
+  canDelete(): boolean;
+  delete(): void;
+  canDuplicate(): boolean;
+  duplicate(): void;
+  canLock(): boolean;
+  lock(): void;
+  canSelectInside(): boolean;
+  selectInside(): void;
+  canSelectAll(): boolean;
+  selectAll(): void;
+  canAlign(mode: AlignMode): boolean;
+  align(mode: AlignMode): void;
+  canDistribute(axis: Axis): boolean;
+  distribute(axis: Axis): void;
+  canStack(to: StackTo): boolean;
+  stack(to: StackTo): void;
+  canCopyStyle(): boolean;
+  copyStyle(): void;
+  canPasteStyle(): boolean;
+  pasteStyle(): void;
 }
 
 export function chordsOf(action: Action): readonly ActionKey[] {
@@ -68,7 +98,11 @@ export function keyMatches(chord: ActionKey, event: KeyPress): boolean {
 export function dispatchKey(actions: readonly Action[], event: KeyPress, typing = false): boolean {
   for (const action of actions) {
     if (!chordsOf(action).some((chord) => keyMatches(chord, event))) continue;
-    if ((typing && !action.duringTyping) || !action.enabled()) return false;
+    if (typing && !action.duringTyping) return false;
+    if (!action.enabled()) {
+      if (action.swallow) event.preventDefault?.();
+      return false;
+    }
     event.preventDefault?.();
     action.run();
     return true;
@@ -78,6 +112,40 @@ export function dispatchKey(actions: readonly Action[], event: KeyPress, typing 
 
 const always = (): boolean => true;
 
+const ALIGN: { id: string; title: string; mode: AlignMode }[] = [
+  { id: "align-left", title: "Align left", mode: "left" },
+  { id: "align-centre", title: "Align centre", mode: "centre" },
+  { id: "align-right", title: "Align right", mode: "right" },
+  { id: "align-top", title: "Align top", mode: "top" },
+  { id: "align-middle", title: "Align middle", mode: "middle" },
+  { id: "align-bottom", title: "Align bottom", mode: "bottom" },
+];
+
+const DISTRIBUTE: { id: string; title: string; axis: Axis }[] = [
+  { id: "distribute-horizontal", title: "Distribute horizontally", axis: "horizontal" },
+  { id: "distribute-vertical", title: "Distribute vertically", axis: "vertical" },
+];
+
+function selectionActions(host: ActionHost): Action[] {
+  const s = host.selection;
+  const item = (id: string, title: string, enabled: () => boolean, run: () => void, swallow = false): Action => ({
+    id, title, group: "editing", menu: true, swallow, enabled, run,
+  });
+  return [
+    item("delete", "Delete", () => s.canDelete(), () => { s.delete(); }),
+    item("duplicate", "Duplicate", () => s.canDuplicate(), () => { s.duplicate(); }, true),
+    item("lock", "Lock", () => s.canLock(), () => { s.lock(); }, true),
+    item("select-inside", "Select inside", () => s.canSelectInside(), () => { s.selectInside(); }, true),
+    item("select-all", "Select all", () => s.canSelectAll(), () => { s.selectAll(); }, true),
+    ...ALIGN.map(({ id, title, mode }) => item(id, title, () => s.canAlign(mode), () => { s.align(mode); })),
+    ...DISTRIBUTE.map(({ id, title, axis }) => item(id, title, () => s.canDistribute(axis), () => { s.distribute(axis); })),
+    item("bring-to-front", "Bring to front", () => s.canStack("front"), () => { s.stack("front"); }),
+    item("send-to-back", "Send to back", () => s.canStack("back"), () => { s.stack("back"); }),
+    item("copy-style", "Copy style", () => s.canCopyStyle(), () => { s.copyStyle(); }),
+    item("paste-style", "Paste style", () => s.canPasteStyle(), () => { s.pasteStyle(); }),
+  ];
+}
+
 export function editorActions(host: ActionHost): Action[] {
   const tool = (id: string, title: string, value: Tool): Action => ({
     id, title, group: "tools", enabled: always, run: () => { host.setTool(value); },
@@ -86,6 +154,7 @@ export function editorActions(host: ActionHost): Action[] {
     { id: "save", title: "Save", group: "files", duringTyping: true, enabled: always, run: () => { host.save(); } },
     { id: "undo", title: "Undo", group: "editing", enabled: () => host.canEdit(), run: () => { host.undo(); } },
     { id: "redo", title: "Redo", group: "editing", enabled: () => host.canEdit(), run: () => { host.redo(); } },
+    ...selectionActions(host),
     { id: "grid", title: "Grid", group: "view", enabled: always, run: () => { host.toggleGrid(); } },
     { id: "snap", title: "Snap", group: "view", enabled: always, run: () => { host.toggleSnap(); } },
     { id: "zoom-in", title: "Zoom in", group: "view", enabled: always, run: () => { host.zoomIn(); } },

@@ -6,6 +6,7 @@ import type { DiagramDocument, DiagramElement, EdgeElement, LayoutEntry, Point, 
 import { unusedId } from "../model/index.ts";
 import { layoutById } from "../model/lookup.ts";
 import { placeUnplaced } from "../render/place.ts";
+import { stackOrder } from "../render/boxes.ts";
 import { BUILT_IN_THEME } from "../style/defaults.ts";
 import type { TextMeasurer } from "../text/measure.ts";
 import { DUPLICATE_OFFSET } from "../edit/duplicate.ts";
@@ -173,7 +174,7 @@ export function pasteCommand(target: DiagramDocument, incoming: DiagramDocument,
     items.set(edge.id, { element, layout });
   }
 
-  const ordered = source.elements.flatMap((element) => items.get(element.id) ?? []);
+  const ordered = stackOrder(source).flatMap((id) => items.get(id) ?? []);
   if (ordered.length === 0) return null;
   const pastedIds = new Set(ordered.map((item) => item.element.id));
   const classNames = new Set(

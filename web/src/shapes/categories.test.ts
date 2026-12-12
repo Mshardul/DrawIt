@@ -10,7 +10,8 @@ const CATEGORIES: { title: string; category: string; pack: string; ids: string[]
   { title: "architecture", category: "Architecture (generic)", pack: "arch", ids: ["server", "database", "cache", "queue", "cdn", "load-balancer", "gateway", "dns", "firewall", "storage-bucket", "function", "container", "client", "browser", "mobile", "user", "cloud", "auth", "secret", "search", "warehouse", "notification"] },
   { title: "network", category: "Network", pack: "net", ids: ["router", "switch", "vpn", "internet", "subnet", "on-prem", "proxy", "nat", "wireless"] },
   { title: "C4", category: "C4", pack: "c4", ids: ["person", "software-system", "container", "component", "boundary"] },
-  { title: "UML", category: "UML", pack: "uml", ids: ["package", "component", "node", "note", "actor", "initial", "final"] },
+  { title: "UML", category: "UML", pack: "uml", ids: ["package", "component", "node", "note", "actor", "initial", "final", "fork-join"] },
+  { title: "sequence", category: "Sequence", pack: "seq", ids: ["lifeline-head", "lifeline", "activation", "fragment", "destruction"] },
   { title: "ERD", category: "ERD", pack: "erd", ids: ["weak-entity", "identifying-relationship"] },
   { title: "infographic", category: "Infographic", pack: "info", ids: ["banner", "badge", "numbered-step", "timeline-marker", "ribbon"] },
 ];

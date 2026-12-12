@@ -32,6 +32,12 @@ export const viewTransform = (view: View): string =>
 
 export const panBy = (view: View, dx: number, dy: number): View => ({ ...view, x: view.x + dx, y: view.y + dy });
 
+/** The screen point a zoom key or button keeps fixed: the pointer, or the centre of the window. */
+export function zoomFocus(view: View, pointer: Pt | null, viewport: { w: number; h: number }): Pt {
+  if (!pointer) return { x: viewport.w / 2, y: viewport.h / 2 };
+  return worldToScreen(view, pointer);
+}
+
 /** Multiplies the scale by `factor` (clamped), keeping the world point under screen point `at` fixed. */
 export function zoomAt(view: View, at: Pt, factor: number): View {
   const scale = clampScale(view.scale * factor);

@@ -1,0 +1,95 @@
+{
+  "pack": "seq",
+  "version": 1,
+  "shapes": [
+    {
+      "id": "lifeline-head",
+      "name": "Lifeline head",
+      "category": "Sequence",
+      "tags": ["lifeline", "participant", "head", "sequence"],
+      "svg": "lifeline-head.svg",
+      "size": { "w": 160, "h": 48 },
+      "outline": "M 0 0 H 160 V 48 H 0 Z",
+      "anchors": {
+        "top": { "x": 80, "y": 0 },
+        "right": { "x": 160, "y": 24 },
+        "bottom": { "x": 80, "y": 48 },
+        "left": { "x": 0, "y": 24 }
+      },
+      "label": { "x": 8, "y": 8, "w": 144, "h": 32 },
+      "stretch": { "x": [8, 152] },
+      "keepAspect": false
+    },
+    {
+      "id": "lifeline",
+      "name": "Lifeline",
+      "category": "Sequence",
+      "tags": ["lifeline", "line", "sequence"],
+      "svg": "lifeline.svg",
+      "size": { "w": 16, "h": 320 },
+      "outline": "M 0 0 H 16 V 320 H 0 Z",
+      "anchors": {
+        "top": { "x": 8, "y": 0 },
+        "right": { "x": 16, "y": 160 },
+        "bottom": { "x": 8, "y": 320 },
+        "left": { "x": 0, "y": 160 }
+      },
+      "label": { "x": 0, "y": 8, "w": 16, "h": 24 },
+      "stretch": { "y": [16, 304] },
+      "keepAspect": false
+    },
+    {
+      "id": "activation",
+      "name": "Activation",
+      "category": "Sequence",
+      "tags": ["activation", "bar", "execution", "sequence"],
+      "svg": "activation.svg",
+      "size": { "w": 16, "h": 96 },
+      "outline": "M 0 0 H 16 V 96 H 0 Z",
+      "anchors": {
+        "top": { "x": 8, "y": 0 },
+        "right": { "x": 16, "y": 48 },
+        "bottom": { "x": 8, "y": 96 },
+        "left": { "x": 0, "y": 48 }
+      },
+      "label": { "x": 0, "y": 8, "w": 16, "h": 80 },
+      "stretch": { "y": [8, 88] },
+      "keepAspect": false
+    },
+    {
+      "id": "fragment",
+      "name": "Fragment",
+      "category": "Sequence",
+      "tags": ["fragment", "alt", "opt", "loop", "sequence"],
+      "svg": "fragment.svg",
+      "size": { "w": 240, "h": 128 },
+      "outline": "M 0 0 H 240 V 128 H 0 Z",
+      "anchors": {
+        "top": { "x": 120, "y": 0 },
+        "right": { "x": 240, "y": 64 },
+        "bottom": { "x": 120, "y": 128 },
+        "left": { "x": 0, "y": 64 }
+      },
+      "label": { "x": 8, "y": 4, "w": 72, "h": 24 },
+      "stretch": { "x": [88, 232], "y": [40, 120] },
+      "keepAspect": false
+    },
+    {
+      "id": "destruction",
+      "name": "Destruction",
+      "category": "Sequence",
+      "tags": ["destruction", "stop", "sequence"],
+      "svg": "destruction.svg",
+      "size": { "w": 32, "h": 32 },
+      "outline": "M 0 0 H 32 V 32 H 0 Z",
+      "anchors": {
+        "top": { "x": 16, "y": 0 },
+        "right": { "x": 32, "y": 16 },
+        "bottom": { "x": 16, "y": 32 },
+        "left": { "x": 0, "y": 16 }
+      },
+      "label": { "x": 8, "y": 8, "w": 16, "h": 16 },
+      "keepAspect": true
+    }
+  ]
+}

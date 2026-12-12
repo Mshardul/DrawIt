@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dispatchKey, editorActions, type ActionHost, type KeyPress } from "./actions.ts";
+import { dispatchKey, editorActions, type ActionHost, type KeyPress, type SelectionHost } from "./actions.ts";
 import { resolveActionKeys, shortcutDefaults } from "./shortcut-keys.ts";
 
 function host(over: Partial<ActionHost> = {}): ActionHost & { ran: string[] } {
@@ -21,24 +21,48 @@ function host(over: Partial<ActionHost> = {}): ActionHost & { ran: string[] } {
     canEdit: () => true,
     openPreferences: call("preferences"),
     toggleShown: (part: string) => { ran.push(`toggle ${part}`); },
+    selection: selectionHost(),
     ...over,
+  };
+}
+
+function selectionHost(): SelectionHost {
+  const noop = (): void => {};
+  const no = (): boolean => false;
+  return {
+    canDelete: no, delete: noop, canDuplicate: no, duplicate: noop, canLock: no, lock: noop,
+    canSelectInside: no, selectInside: noop, canSelectAll: no, selectAll: noop,
+    canAlign: no, align: noop, canDistribute: no, distribute: noop, canStack: no, stack: noop,
+    canCopyStyle: no, copyStyle: noop, canPasteStyle: no, pasteStyle: noop,
   };
 }
 
 describe("editor actions", () => {
   it("names save, undo, redo, grid, snap and zoom", () => {
     expect(editorActions(host()).map((action) => action.id)).toEqual([
-      "save", "undo", "redo", "grid", "snap", "zoom-in", "zoom-out", "zoom-reset", "zoom-fit", "zoom-selection",
+      "save", "undo", "redo",
+      "delete", "duplicate", "lock", "select-inside", "select-all",
+      "align-left", "align-centre", "align-right", "align-top", "align-middle", "align-bottom",
+      "distribute-horizontal", "distribute-vertical", "bring-to-front", "send-to-back", "copy-style", "paste-style",
+      "grid", "snap", "zoom-in", "zoom-out", "zoom-reset", "zoom-fit", "zoom-selection",
       "tool-select", "tool-hand", "tool-line", "tool-arrow", "tool-frame", "tool-rect", "tool-ellipse", "tool-text", "tool-image", "preferences",
       "toggle-library", "toggle-properties", "toggle-toolbar", "toggle-status",
     ]);
     expect(editorActions(host()).map((action) => action.title)).toEqual([
-      "Save", "Undo", "Redo", "Grid", "Snap", "Zoom in", "Zoom out", "Reset zoom", "Zoom to fit", "Zoom to selection",
+      "Save", "Undo", "Redo",
+      "Delete", "Duplicate", "Lock", "Select inside", "Select all",
+      "Align left", "Align centre", "Align right", "Align top", "Align middle", "Align bottom",
+      "Distribute horizontally", "Distribute vertically", "Bring to front", "Send to back", "Copy style", "Paste style",
+      "Grid", "Snap", "Zoom in", "Zoom out", "Reset zoom", "Zoom to fit", "Zoom to selection",
       "Select", "Hand", "Line", "Arrow", "Frame", "Rectangle", "Ellipse", "Text", "Image", "Preferences…",
       "Toggle library panel", "Toggle properties panel", "Toggle toolbar", "Toggle status pill",
     ]);
     expect(editorActions(host()).map((action) => action.group)).toEqual([
-      "files", "editing", "editing", "view", "view", "view", "view", "view", "view", "view",
+      "files", "editing", "editing",
+      "editing", "editing", "editing", "editing", "editing",
+      "editing", "editing", "editing", "editing", "editing", "editing",
+      "editing", "editing", "editing", "editing", "editing", "editing",
+      "view", "view", "view", "view", "view", "view", "view",
       "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "files",
       "view", "view", "view", "view",
     ]);

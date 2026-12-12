@@ -6,13 +6,17 @@ import type { OpenFile } from "../app/workspace.ts";
 import type { Tool } from "../app/tool.ts";
 import type { DiagramDocument } from "../model/index.ts";
 import { EDGE_HANDLE_SELECTOR } from "../render/overlay.ts";
+import { drawnBoxes } from "../render/boxes.ts";
 import { hitTest } from "../select/select.ts";
 import type { TextMeasurer } from "../text/measure.ts";
 import { screenToWorld, type Pt, type View } from "../view/view.ts";
+import { dragGuides, type DragGuides, type GuideBox } from "./guides.ts";
 import { type Handle, moveCommand, nudgeCommand, redrawIds, resizeCommand } from "./transform.ts";
 
 /** Pointer travel (screen px) before a press becomes a drag. */
 const DRAG_THRESHOLD = 3;
+/** How close (screen px) an edge must be before a drag snaps to it. */
+const GUIDE_PX = 6;
 
 export interface TransformInputHost {
   target: SVGSVGElement;
@@ -29,6 +33,8 @@ export interface TransformInputHost {
   redraw(changed?: ReadonlySet<string>): void;
   /** Redraws everything including the unsaved indicator; used after a commit. */
   refresh(): void;
+  /** Alignment lines and spacing hints for the drag in progress, or null. */
+  setGuides(guides: DragGuides | null): void;
 }
 
 interface Drag {
@@ -56,13 +62,63 @@ export function attachTransformInput(host: TransformInputHost): () => void {
   const world = (event: { clientX: number; clientY: number }): Pt =>
     screenToWorld(host.getView(), { x: event.clientX - box.left, y: event.clientY - box.top });
   // Holding Alt (Option) bypasses snap for that event.
+  const asBox = (b: { x: number; y: number; w: number; h: number }): GuideBox => ({ x: b.x, y: b.y, w: b.w, h: b.h });
   const commandFor = (file: OpenFile, d: Drag, now: Pt, bypass: boolean): Command | null => {
     const grid = bypass ? 0 : host.getGrid();
-    const dx = now.x - d.world.x;
-    const dy = now.y - d.world.y;
-    return d.action.kind === "move"
-      ? moveCommand(file.document, host.measurer, file.history.selection, dx, dy, grid)
-      : resizeCommand(file.document, host.measurer, d.action.id, d.action.handle, dx, dy, grid);
+    let dx = now.x - d.world.x;
+    let dy = now.y - d.world.y;
+    const threshold = grid > 0 ? 0 : GUIDE_PX / (host.getView().scale || 1);
+    const boxes = drawnBoxes(file.document, host.measurer);
+    const action = d.action;
+    if (action.kind === "move") {
+      const selected = new Set(file.history.selection);
+      const movingBoxes = boxes.filter((b) => selected.has(b.element.id) && !b.locked);
+      const movingIds = new Set(movingBoxes.map((b) => b.element.id));
+      const moving = movingBoxes.map(asBox);
+      const others = boxes.filter((b) => !movingIds.has(b.element.id)).map(asBox);
+      if (grid === 0 && moving.length > 0) {
+        const guides = dragGuides(moving, others, dx, dy, threshold);
+        dx += guides.dx;
+        dy += guides.dy;
+        host.setGuides(guides);
+      }
+      const command = moveCommand(file.document, host.measurer, file.history.selection, dx, dy, grid);
+      if (grid > 0 && moving[0] && command?.type === "setLayout") {
+        const change = command.changes.find((c) => c.id === movingBoxes[0]?.element.id);
+        const adx = (change?.set?.x ?? moving[0].x) - moving[0].x;
+        const ady = (change?.set?.y ?? moving[0].y) - moving[0].y;
+        host.setGuides(dragGuides(moving, others, adx, ady, 0));
+      }
+      if (moving.length === 0) host.setGuides(null);
+      return command;
+    }
+    const current = boxes.find((b) => b.element.id === action.id);
+    if (current && grid === 0) {
+      const handle = action.handle;
+      const others = boxes.filter((b) => b.element.id !== current.element.id).map(asBox);
+      const proposed = {
+        x: current.x + (handle.includes("w") ? dx : 0),
+        y: current.y + (handle.includes("n") ? dy : 0),
+        w: current.w + (handle.includes("e") ? dx : 0) - (handle.includes("w") ? dx : 0),
+        h: current.h + (handle.includes("s") ? dy : 0) - (handle.includes("n") ? dy : 0),
+      };
+      if (handle.includes("w") || handle.includes("e")) {
+        const edge = handle.includes("w") ? proposed.x : proposed.x + proposed.w;
+        dx += dragGuides([{ x: edge, y: proposed.y, w: 0, h: proposed.h }], others, 0, 0, threshold).dx;
+      }
+      if (handle.includes("n") || handle.includes("s")) {
+        const edge = handle.includes("n") ? proposed.y : proposed.y + proposed.h;
+        dy += dragGuides([{ x: proposed.x, y: edge, w: proposed.w, h: 0 }], others, 0, 0, threshold).dy;
+      }
+      const snapped = {
+        x: current.x + (handle.includes("w") ? dx : 0),
+        y: current.y + (handle.includes("n") ? dy : 0),
+        w: current.w + (handle.includes("e") ? dx : 0) - (handle.includes("w") ? dx : 0),
+        h: current.h + (handle.includes("s") ? dy : 0) - (handle.includes("n") ? dy : 0),
+      };
+      host.setGuides(dragGuides([snapped], others, 0, 0, 0));
+    } else host.setGuides(null);
+    return resizeCommand(file.document, host.measurer, action.id, action.handle, dx, dy, grid);
   };
   const cancel = (): void => {
     if (!drag) return;
@@ -70,6 +126,7 @@ export function attachTransformInput(host: TransformInputHost): () => void {
     drag = null;
     drawn = new Set();
     host.setPreview(null);
+    host.setGuides(null);
     if (wasActive) host.redraw();
   };
 
@@ -87,8 +144,8 @@ export function attachTransformInput(host: TransformInputHost): () => void {
       drag = { ...base, action: { kind: "resize", id: only, handle: handleName } };
       return;
     }
-    if (event.shiftKey || event.metaKey || event.ctrlKey) return;
     // The edge's own handles sit on it; their drags are not a move of the edge.
+    // A selection modifier changes the selection on the press; once the pointer moves, that selection moves.
     if (event.target instanceof Element && event.target.closest(EDGE_HANDLE_SELECTOR)) return;
     const hit = hitTest(file.document, host.measurer, p, host.getView().scale);
     if (hit !== null && file.history.selection.includes(hit)) drag = { ...base, action: { kind: "move" } };
@@ -113,6 +170,7 @@ export function attachTransformInput(host: TransformInputHost): () => void {
     drawn = new Set();
     host.setPreview(null);
     const command = file && d.active ? commandFor(file, d, world(event), event.altKey) : null;
+    host.setGuides(null);
     if (file && command) file.history.execute(command);
     host.refresh();
   };

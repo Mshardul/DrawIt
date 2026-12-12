@@ -10,6 +10,7 @@ import {
   viewTransform,
   worldToScreen,
   zoomAt,
+  zoomFocus,
   zoomToBounds,
   zoomToFit,
 } from "./view.ts";
@@ -48,6 +49,13 @@ describe("view transform", () => {
     const after = screenToWorld(zoomed, at);
     expect(after.x).toBeCloseTo(before.x);
     expect(after.y).toBeCloseTo(before.y);
+  });
+
+  it("zooms at the pointer when it is over the canvas, and at the centre when it is not", () => {
+    const view = { x: 10, y: 20, scale: 2 };
+    const pointer = { x: 40, y: 80 };
+    expect(zoomFocus(view, pointer, { w: 800, h: 600 })).toEqual(worldToScreen(view, pointer));
+    expect(zoomFocus(view, null, { w: 800, h: 600 })).toEqual({ x: 400, y: 300 });
   });
 
   it("zoom is clamped to 10% and 800%", () => {

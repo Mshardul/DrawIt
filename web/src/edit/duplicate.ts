@@ -4,6 +4,7 @@ import { routedEdges } from "../connectors/edges.ts";
 import { unusedId } from "../model/index.ts";
 import type { DiagramDocument, DiagramElement, EdgeElement, LayoutEntry, Point } from "../model/index.ts";
 import { layoutById } from "../model/lookup.ts";
+import { stackOrder } from "../render/boxes.ts";
 import type { TextMeasurer } from "../text/measure.ts";
 import { elementBaseId, includedEdges, retargetEdge } from "./copied-edges.ts";
 
@@ -75,8 +76,8 @@ export function duplicateCommand(doc: DiagramDocument, measurer: TextMeasurer, i
     items.set(edge.id, { element, layout });
   }
 
-  // Document order, so a copy sits in the same relative place as its original.
-  const ordered = doc.elements.flatMap((e) => items.get(e.id) ?? []);
+  // Layout order, so a copy keeps the stacking it had on screen.
+  const ordered = stackOrder(doc).flatMap((id) => items.get(id) ?? []);
   const add: AddCommand = { type: "add", items: ordered };
   const overrides = doc.style.overrides.filter((o) => copyIds.has(o.id));
   const styled: Command[] = overrides.map((o) => ({

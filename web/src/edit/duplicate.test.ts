@@ -82,6 +82,18 @@ describe("duplicate", () => {
     expect(run(sample(), ["a", "t"]).selection).toEqual(["rect", "text"]);
   });
 
+  it("appends copies in layout order so the one on top stays on top", () => {
+    const before = sample();
+    const layoutA = before.layout.find((entry) => entry.id === "a");
+    const layoutB = before.layout.find((entry) => entry.id === "b");
+    if (!layoutA || !layoutB) throw new Error("missing layout");
+    before.layout = [layoutB, layoutA, ...before.layout.filter((entry) => entry.id !== "a" && entry.id !== "b")];
+    const { after } = run(before, ["a", "b"]);
+    const copies = after.layout.filter((entry) => entry.id === "rect" || entry.id === "rect-2");
+    expect(copies.at(-1)?.x).toBe(O);
+    expect(after.layout.indexOf(copies[0] as LayoutEntry)).toBeGreaterThan(after.layout.findIndex((entry) => entry.id === "a"));
+  });
+
   it("copies an edge between two copied elements, between the copies, though the edge is not selected", () => {
     const { after, selection } = run(sample(), ["a", "b"]);
     expect(element(after, "rect->rect-2")).toMatchObject({ kind: "edge", from: "rect", to: "rect-2", label: "go" });

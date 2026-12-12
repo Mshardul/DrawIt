@@ -244,7 +244,12 @@ function edgeNode(doc: DiagramDocument, routed: RoutedEdge, measurer: TextMeasur
   const heads = [headShape(style.headStart ?? "none", points, "start"), headShape(style.headEnd ?? "none", points, "end")].flatMap((head) => {
     if (!head) return [];
     if (head.kind === "dot") return [node("circle", { cx: head.centre.x, cy: head.centre.y, r: head.r, fill: stroke })];
-    return [node("polygon", { points: head.points.map((p) => `${fmt(p.x)},${fmt(p.y)}`).join(" "), fill: stroke })];
+    const open = head.kind === "open";
+    return [node("polygon", {
+      points: head.points.map((p) => `${fmt(p.x)},${fmt(p.y)}`).join(" "),
+      fill: open ? "none" : stroke,
+      ...(open ? { stroke, ...(width !== undefined && { "stroke-width": width }) } : {}),
+    })];
   });
   return node("g", { "data-id": edge.id, ...opacityAttrs(style), ...shadowAttrs(doc, style, plain) }, [
     path,

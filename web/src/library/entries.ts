@@ -29,6 +29,8 @@ const ALIASES: LibraryEntry[] = [
   alias("ellipse", "Use case", "UML", ["use-case", "usecase", "uml"]),
   alias("core.decision", "Decision", "UML", ["decision", "branch", "uml", "activity"]),
   alias("core.rounded-rect", "State", "UML", ["state", "uml"]),
+  alias("core.rounded-rect", "Activity", "UML", ["activity", "action", "uml"]),
+  alias("core.decision", "Merge", "UML", ["merge", "activity", "uml"]),
   alias("rect", "Entity", "ERD", ["entity", "table", "erd"]),
   alias("core.decision", "Relationship", "ERD", ["relationship", "erd"]),
   alias("ellipse", "Attribute", "ERD", ["attribute", "erd", "field"]),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { History } from "../commands/history.ts";
 import type { DiagramDocument, DiagramElement, LayoutEntry } from "../model/index.ts";
-import { clickSelection, hitTest, idsInRect, selectAll } from "./select.ts";
+import { clickSelection, contextSelection, hitTest, idsInRect, selectAll } from "./select.ts";
 import { monoMeasurer } from "../testing/measurer.ts";
 
 const doc = (elements: DiagramElement[], layout: LayoutEntry[]): DiagramDocument => ({
@@ -215,6 +215,12 @@ describe("selection", () => {
   it("a text box is hit by its box, and a locked element can still be clicked", () => {
     expect(hitTest(sample, monoMeasurer, { x: 10, y: 210 })).toBe("note");
     expect(hitTest(sample, monoMeasurer, { x: 450, y: 25 })).toBe("lock");
+  });
+
+  it("a right-click selects the element under the pointer and keeps a selection it already belongs to", () => {
+    expect(contextSelection(["a"], "b")).toEqual(["b"]);
+    expect(contextSelection(["a", "b"], "b")).toEqual(["a", "b"]);
+    expect(contextSelection(["a"], null)).toEqual(["a"]);
   });
 
   it("a plain click selects one element, and an empty click clears", () => {

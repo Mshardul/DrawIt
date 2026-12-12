@@ -507,6 +507,13 @@ describe("SVG renderer, fill, stroke and opacity", () => {
       expect(find(g, "polygon")?.attrs["fill"]).toBe("#1a1a1a");
     });
 
+    it("draws an open head as the same triangle with no fill", () => {
+      const d = withStyle([a, b, e], layout, { overrides: [{ id: "a->b", props: { headEnd: "open" } }] });
+      const polygon = find(group(d, "a->b"), "polygon");
+      expect(polygon?.attrs["fill"]).toBe("none");
+      expect(polygon?.attrs["stroke"]).toBe("#1a1a1a");
+    });
+
     it("takes stroke and width from the style, for the line and its heads", () => {
       const d = withStyle([a, b, e], layout, {
         overrides: [{ id: "a->b", props: { stroke: "$accent", strokeWidth: 3, headStart: "dot" } }],

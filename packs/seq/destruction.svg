@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <line data-role="stroke" x1="4" y1="4" x2="28" y2="28"/>
+  <line data-role="stroke" x1="28" y1="4" x2="4" y2="28"/>
+</svg>

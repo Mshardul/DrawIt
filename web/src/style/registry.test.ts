@@ -45,7 +45,7 @@ describe("property registry", () => {
     expect(propertyByName("dash")?.choices).toEqual(["solid", "dashed", "dotted"]);
     expect(propertyByName("align")?.choices).toEqual(["left", "center", "right"]);
     expect(propertyByName("route")?.choices).toEqual(["straight", "elbow"]);
-    expect(propertyByName("head-end")?.choices).toEqual(["arrow", "dot", "none"]);
+    expect(propertyByName("head-end")?.choices).toEqual(["arrow", "open", "dot", "none"]);
     expect(propertyByName("fill")?.choices).toBeUndefined();
   });
 

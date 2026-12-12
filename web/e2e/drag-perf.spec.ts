@@ -61,3 +61,19 @@ test("dragging the selection holds the 60fps frame budget @budget", async ({ pag
   console.log(`selection drag ${JSON.stringify(summary)}`);
   expect(summary.missedShare).toBeLessThanOrEqual(MAX_MISSED_SHARE);
 });
+
+test("resizing a pack shape with attached edges holds the 60fps frame budget @budget", async ({ page, browserName }) => {
+  skipFrameBudgetOnCiWebkit(browserName);
+  await page.goto("/drag-perf.html");
+  const run = await page.evaluate<DragRun, number>(
+    (frames) => (window as unknown as { runResize: (n: number) => Promise<DragRun> }).runResize(frames),
+    FRAMES,
+  );
+  expect(run.elements).toBe(500);
+  expect(run.selected).toBeGreaterThan(0);
+  expect(run.moved).toBeGreaterThan(0);
+  const frames = run.frameMs.slice(10);
+  const missedShare = frames.filter((ms) => ms > MISSED_MS).length / frames.length;
+  console.log(`pack resize ${JSON.stringify({ browser: browserName, missedShare, frameMax: Math.max(...frames) })}`);
+  expect(missedShare).toBeLessThanOrEqual(MAX_MISSED_SHARE);
+});

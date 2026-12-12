@@ -8,7 +8,7 @@ export const HEAD_HALF_WIDTH = 4;
 export const DOT_RADIUS = 4;
 
 export type HeadShape =
-  | { kind: "arrow"; points: [Point, Point, Point] }
+  | { kind: "arrow" | "open"; points: [Point, Point, Point] }
   | { kind: "dot"; centre: Point; r: number };
 
 /**
@@ -28,7 +28,7 @@ export function headShape(head: ArrowHead, path: Point[], at: "start" | "end"): 
   const base = { x: tip.x - out.x * HEAD_LENGTH, y: tip.y - out.y * HEAD_LENGTH };
   const side = { x: -out.y * HEAD_HALF_WIDTH, y: out.x * HEAD_HALF_WIDTH };
   return {
-    kind: "arrow",
+    kind: head === "open" ? "open" : "arrow",
     points: [tip, { x: base.x + side.x, y: base.y + side.y }, { x: base.x - side.x, y: base.y - side.y }],
   };
 }

@@ -2,6 +2,16 @@
   "save": { "key": "s", "mod": true },
   "undo": { "key": "z", "mod": true, "shift": false, "alt": false },
   "redo": { "key": "z", "mod": true, "shift": true, "alt": false },
+  "delete": [
+    { "key": "Delete", "alt": false },
+    { "key": "Backspace", "alt": false }
+  ],
+  "duplicate": { "key": "d", "mod": true, "shift": false, "alt": false },
+  "lock": { "key": "l", "mod": true, "shift": true, "alt": false },
+  "select-inside": { "key": "a", "mod": true, "shift": true, "alt": false },
+  "select-all": { "key": "a", "mod": true, "shift": false, "alt": false },
+  "copy-style": { "key": "c", "mod": true, "alt": true, "shift": false },
+  "paste-style": { "key": "v", "mod": true, "alt": true, "shift": false },
   "grid": { "key": "g", "shift": false, "alt": false },
   "snap": { "key": "g", "shift": true, "alt": false },
   "zoom-in": [

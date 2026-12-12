@@ -155,13 +155,15 @@ describe("distribute", () => {
     expect(distributeCommand(d, monoMeasurer, ["a", "b", "c"], "horizontal")).toBeNull();
   });
 
-  it("leaves locked elements out of the spacing", () => {
+  it("keeps a locked element where it is and spaces the others in the gaps", () => {
     const d = row();
     d.layout = d.layout.map((e) => (e.id === "b" ? { ...e, locked: true } : e));
     expect(distributeCommand(d, monoMeasurer, ["a", "b", "c"], "horizontal")).toBeNull();
     const four = distributeCommand(d, monoMeasurer, ["a", "b", "c", "d"], "horizontal");
-    expect(at(d, four, "b")).toMatchObject({ x: 130 });
-    expect(at(d, four, "c")).toMatchObject({ x: 350 });
+    expect(at(d, four, "b")).toMatchObject({ x: 130, y: 70 });
+    expect(at(d, four, "a")).toMatchObject({ x: 0 });
+    expect(at(d, four, "d")).toMatchObject({ x: 700 });
+    expect(at(d, four, "c")?.x).toBe(390);
   });
 
   it("is one undo step", () => {

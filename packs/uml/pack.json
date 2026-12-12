@@ -124,6 +124,24 @@
       },
       "label": { "x": 12, "y": 12, "w": 24, "h": 24 },
       "keepAspect": true
+    },
+    {
+      "id": "fork-join",
+      "name": "Fork/join",
+      "category": "UML",
+      "tags": ["fork", "join", "bar", "synchronization", "activity", "uml"],
+      "svg": "fork-join.svg",
+      "size": { "w": 192, "h": 16 },
+      "outline": "M 0 0 H 192 V 16 H 0 Z",
+      "anchors": {
+        "top": { "x": 96, "y": 0 },
+        "right": { "x": 192, "y": 8 },
+        "bottom": { "x": 96, "y": 16 },
+        "left": { "x": 0, "y": 8 }
+      },
+      "label": { "x": 8, "y": 0, "w": 176, "h": 16 },
+      "stretch": { "x": [8, 184] },
+      "keepAspect": false
     }
   ]
 }
