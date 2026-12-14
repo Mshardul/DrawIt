@@ -1,0 +1,16 @@
+diagram version=1 title="Order flow" {
+  plugins core@1 arch@1
+}
+
+node api "API Gateway" shape=rounded-rect
+node orders "Order Service" shape=rounded-rect
+node db "Orders DB" shape=arch.database
+
+edge api orders label="POST /orders"
+edge orders db
+
+layout {
+  api x=40 y=150 w=160 h=60
+  orders x=320 y=150 w=180 h=60
+  db x=362 y=290
+}

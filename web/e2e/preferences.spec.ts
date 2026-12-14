@@ -21,6 +21,20 @@ async function start(page: Page, show: "file" | "landing" | "home"): Promise<voi
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Preferences" });
 
+async function expectSheetSize(page: Page): Promise<void> {
+  await expect.poll(() => dialog(page).boundingBox()).toMatchObject({ width: 700, height: 680 });
+}
+
+async function expectStartupAboveFooter(page: Page): Promise<void> {
+  const sheet = dialog(page);
+  const general = sheet.getByRole("tabpanel", { name: "General" });
+  await expect(general.getByRole("heading")).toHaveText(["Interface", "Canvas", "Saving", "Startup"]);
+  const startup = await general.getByRole("radio", { name: "Show the start screen" }).boundingBox();
+  const footer = await sheet.locator(".ft").boundingBox();
+  if (!startup || !footer) throw new Error("Missing Startup options or footer");
+  expect(startup.y + startup.height).toBeLessThan(footer.y);
+}
+
 test("the file pill ends with a Preferences button that opens the dialog on General", async ({ page }) => {
   await start(page, "file");
   const last = page.locator(".pill").first().getByRole("button").last();
@@ -41,6 +55,82 @@ test("the tabs switch between General and Shortcuts", async ({ page }) => {
   await expect(dialog(page).getByRole("tabpanel", { name: "General" })).toBeHidden();
   await dialog(page).getByRole("tab", { name: "General" }).click();
   await expect(dialog(page).getByRole("tabpanel", { name: "General" })).toBeVisible();
+});
+
+test("the sheet and footer keep their size and position as the shortcut list scrolls and filters", async ({ page }) => {
+  await start(page, "file");
+  await page.getByRole("button", { name: "Preferences" }).click();
+  const sheet = dialog(page);
+  await expectSheetSize(page);
+  await expectStartupAboveFooter(page);
+  const footer = sheet.locator(".ft");
+  const originalFooter = await footer.boundingBox();
+
+  await sheet.getByRole("tab", { name: "Shortcuts" }).click();
+  const panel = sheet.getByRole("tabpanel", { name: "Shortcuts" });
+  const last = panel.getByRole("button", { name: "Shortcut for Preferences…" });
+  await expectSheetSize(page);
+  await expect(last).not.toBeInViewport();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  expect(await footer.boundingBox()).toEqual(originalFooter);
+
+  await panel.getByRole("searchbox").fill("Preferences");
+  await expect(panel.getByRole("button", { name: /^Shortcut for / })).toHaveCount(1);
+  await expectSheetSize(page);
+  expect(await footer.boundingBox()).toEqual(originalFooter);
+  await sheet.getByRole("button", { name: "Reset all" }).click();
+  await expect(footer.getByText("Reset all shortcuts?")).toBeVisible();
+  await expectSheetSize(page);
+  expect(await footer.boundingBox()).toEqual(originalFooter);
+});
+
+test("the vertical tabs move selection and focus with the Up and Down keys", async ({ page }) => {
+  await start(page, "file");
+  await page.getByRole("button", { name: "Preferences" }).click();
+  const sheet = dialog(page);
+  const general = sheet.getByRole("tab", { name: "General" });
+  const shortcuts = sheet.getByRole("tab", { name: "Shortcuts" });
+  await expect(sheet.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
+  const bounds = await general.boundingBox();
+  const below = await shortcuts.boundingBox();
+  const content = await sheet.getByRole("heading", { name: "Interface" }).boundingBox();
+  if (!bounds || !below || !content) throw new Error("Missing preferences navigation or content");
+  expect(below.x).toBe(bounds.x);
+  expect(below.y).toBeGreaterThanOrEqual(bounds.y + bounds.height);
+  expect(content.x).toBeGreaterThan(bounds.x + bounds.width);
+  await expect(general).toHaveCSS("background-color", "rgb(219, 232, 245)");
+  await expect(general).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(shortcuts).toBeFocused();
+  await expect(shortcuts).toHaveAttribute("aria-selected", "true");
+  await expect(shortcuts).toHaveCSS("background-color", "rgb(219, 232, 245)");
+  await page.keyboard.press("ArrowUp");
+  await expect(general).toBeFocused();
+  await expect(general).toHaveAttribute("aria-selected", "true");
+});
+
+test("drawn preference controls retain their keyboard behavior", async ({ page }) => {
+  await start(page, "file");
+  await page.getByRole("button", { name: "Preferences" }).click();
+  const sheet = dialog(page);
+  const box = sheet.getByRole("checkbox", { name: "Library panel" });
+  await expect(box).toHaveCSS("appearance", "none");
+  await expect(box).toHaveCSS("background-color", "rgb(219, 232, 245)");
+  await page.keyboard.press("Tab");
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(box).not.toBeChecked();
+  const last = sheet.getByRole("radio", { name: "Reopen the last project or folder" });
+  const startScreen = sheet.getByRole("radio", { name: "Show the start screen" });
+  await expect(last).toHaveCSS("appearance", "none");
+  await last.press("ArrowDown");
+  await expect(startScreen).toBeFocused();
+  await expect(startScreen).toBeChecked();
+  const field = sheet.getByRole("spinbutton", { name: "Grid size" });
+  await expect(field).toHaveCSS("border-top-style", "solid");
+  await expect(field).toHaveCSS("border-top-color", "rgb(204, 204, 204)");
+  await expect(field).toHaveCSS("border-top-left-radius", "4px");
 });
 
 test("Done and Escape close the dialog and hand focus back", async ({ page }) => {
@@ -123,7 +213,14 @@ test("a failed write shows a notice in the dialog, and the change stays for the 
   await page.getByRole("button", { name: "network" }).first().click();
   await page.getByRole("checkbox", { name: "Grid", exact: true }).uncheck();
   await page.getByRole("button", { name: "Preferences" }).click();
-  await expect(dialog(page).getByRole("alert")).toHaveText(warning);
+  const alert = dialog(page).getByRole("alert");
+  await expect(alert).toHaveText(warning);
+  await expectSheetSize(page);
+  await expectStartupAboveFooter(page);
+  const alertBox = await alert.boundingBox();
+  const interfaceHeading = await dialog(page).getByRole("heading", { name: "Interface" }).boundingBox();
+  if (!alertBox || !interfaceHeading) throw new Error("Missing warning or Interface heading");
+  expect(alertBox.y + alertBox.height).toBeLessThanOrEqual(interfaceHeading.y);
   await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
   await expect(dialog(page).getByRole("alert")).toBeVisible();
   await dialog(page).getByRole("button", { name: "Done" }).click();
@@ -210,15 +307,16 @@ test("Reset layout restores widths and the toolbar position and leaves visibilit
   if (!grip || !home) throw new Error("no toolbar");
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
-  await page.mouse.move(grip.x + 100, grip.y - 200, { steps: 4 });
+  await page.mouse.move(grip.x + 100, grip.y - 200);
+  await expect.poll(async () => (await page.locator(".toolbar").boundingBox())?.y).not.toBe(home.y);
   await page.mouse.up();
   const edge = await page.getByRole("separator", { name: "Library width" }).boundingBox();
   if (!edge) throw new Error("no edge");
   await page.mouse.move(edge.x + 3, edge.y + 100);
   await page.mouse.down();
-  await page.mouse.move(edge.x + 90, edge.y + 100, { steps: 4 });
-  await page.mouse.up();
+  await page.mouse.move(edge.x + 90, edge.y + 100);
   await expect.poll(async () => (await page.locator(".library").boundingBox())?.width).toBeGreaterThan(280);
+  await page.mouse.up();
 
   await page.getByRole("button", { name: "Preferences" }).click();
   await dialog(page).getByRole("checkbox", { name: "Status pill" }).uncheck();
@@ -339,10 +437,8 @@ test("Shortcuts lists grouped actions and Not set for key-less ones", async ({ p
   await expect(panel.getByRole("heading", { name: "Editing" })).toBeVisible();
   await expect(panel.getByRole("heading", { name: "View" })).toBeVisible();
   await expect(panel.getByRole("heading", { name: "Files" })).toBeVisible();
-  const row = (title: string) => panel.locator(".kr").filter({ has: page.getByText(title, { exact: true }) });
-  await expect(row("Select").locator(".k")).toHaveText("V");
-  await expect(row("Preferences…").locator(".k")).toHaveText("Not set");
-  await expect(row("Preferences…").locator(".k")).toHaveClass(/muted/);
+  await expect(panel.getByRole("button", { name: "Shortcut for Select", exact: true })).toHaveText("V");
+  await expect(panel.getByRole("button", { name: "Shortcut for Preferences…" })).toHaveText("Not set");
 });
 
 test("Shortcuts search filters by name or key", async ({ page }) => {
@@ -350,13 +446,48 @@ test("Shortcuts search filters by name or key", async ({ page }) => {
   await page.getByRole("button", { name: "Preferences" }).click();
   await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
   const panel = dialog(page).getByRole("tabpanel", { name: "Shortcuts" });
-  const row = (title: string) => panel.locator(".kr").filter({ has: page.getByText(title, { exact: true }) });
+  const badge = (title: string) => panel.getByRole("button", { name: `Shortcut for ${title}`, exact: true });
   await panel.getByPlaceholder("Search actions or keys").fill("zoom");
   await expect(panel.getByRole("heading", { name: "View" })).toBeVisible();
   await expect(panel.getByRole("heading", { name: "Tools" })).toHaveCount(0);
-  await expect(row("Select")).toHaveCount(0);
-  await expect(row("Zoom in")).toBeVisible();
-  await expect(row("Zoom to selection")).toBeVisible();
+  await expect(badge("Select")).toHaveCount(0);
+  await expect(badge("Zoom in")).toBeVisible();
+  await expect(badge("Zoom to selection")).toBeVisible();
+});
+
+test("shortcut chips show muted, recording and conflict states", async ({ page }) => {
+  await start(page, "file");
+  await page.getByRole("button", { name: "Preferences" }).click();
+  const sheet = dialog(page);
+  await sheet.getByRole("tab", { name: "Shortcuts" }).click();
+  const panel = sheet.getByRole("tabpanel", { name: "Shortcuts" });
+  const badge = panel.getByRole("button", { name: "Shortcut for Preferences…" });
+  await panel.getByRole("searchbox").fill("Preferences");
+  await expect(badge).toHaveText("Not set");
+  await expect(badge).toHaveCSS("color", "rgb(85, 85, 85)");
+  await expect(badge).toHaveCSS("font-family", /monospace/);
+  await expect(badge).toHaveCSS("border-top-style", "solid");
+  await badge.press("Enter");
+  await expect(badge).toBeFocused();
+  await expect(badge).toHaveCSS("border-top-color", "rgb(26, 115, 232)");
+  await page.keyboard.press("v");
+  await expect(badge).toHaveCSS("border-top-color", "rgb(176, 0, 32)");
+  const conflict = panel.getByRole("alert");
+  await expect(conflict).toHaveText(/already used by Select/);
+  const chipBounds = await badge.boundingBox();
+  const errorBounds = await conflict.boundingBox();
+  if (!chipBounds || !errorBounds) throw new Error("Missing shortcut chip or conflict message");
+  expect(errorBounds.y).toBeGreaterThanOrEqual(chipBounds.y + chipBounds.height);
+  await page.keyboard.press("Escape");
+  await expect(badge).toBeFocused();
+  await expect(badge).toHaveText("Not set");
+
+  await panel.getByRole("searchbox").fill("Select");
+  const select = panel.locator(".preference-shortcut").filter({ has: page.getByText("Select", { exact: true }) });
+  const clear = select.getByRole("button", { name: "Clear" });
+  await expect(clear).toHaveCSS("color", "rgb(85, 85, 85)");
+  await clear.click();
+  await expect(select.getByRole("button", { name: "Reset" })).toHaveCSS("color", "rgb(85, 85, 85)");
 });
 
 async function startWithPrefs(page: Page): Promise<void> {
@@ -377,8 +508,7 @@ test("recording a free key writes an override and updates the badge", async ({ p
   await page.getByRole("button", { name: "Preferences" }).click();
   await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
   const panel = dialog(page).getByRole("tabpanel", { name: "Shortcuts" });
-  const row = (title: string) => panel.locator(".kr").filter({ has: page.getByText(title, { exact: true }) });
-  const badge = row("Preferences…").getByRole("button", { name: "Shortcut for Preferences…" });
+  const badge = panel.getByRole("button", { name: "Shortcut for Preferences…" });
   await expect(badge).toHaveText("Not set");
   await badge.click();
   await expect(badge).toHaveText("…");
@@ -399,7 +529,6 @@ test("a conflicting key shows the named-action message and does not write", asyn
   await badge.click();
   await badge.press("v");
   await expect(panel.getByRole("alert")).toHaveText(/already used by Select/);
-  await expect(badge).toHaveClass(/bad/);
   await expect.poll(() => page.evaluate(async () => {
     const stored = await (window as unknown as { hooks: { file(): Promise<{ shortcuts?: Record<string, unknown> }> } }).hooks.file();
     return stored.shortcuts?.["preferences"] ?? null;
@@ -414,7 +543,7 @@ test("Clear then Reset restore Not set and the shipped default", async ({ page }
   await page.getByRole("button", { name: "Preferences" }).click();
   await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
   const panel = dialog(page).getByRole("tabpanel", { name: "Shortcuts" });
-  const row = panel.locator(".kr").filter({ has: page.getByText("Select", { exact: true }) });
+  const row = panel.locator(".preference-shortcut").filter({ has: page.getByText("Select", { exact: true }) });
   const badge = row.getByRole("button", { name: "Shortcut for Select" });
   await expect(badge).toHaveText("V");
   await row.getByRole("button", { name: "Clear" }).click();
@@ -438,7 +567,7 @@ test("Reset all asks in the footer then clears every override", async ({ page })
   await dialog(page).getByRole("tab", { name: "Shortcuts" }).click();
   const panel = dialog(page).getByRole("tabpanel", { name: "Shortcuts" });
   const prefsBadge = panel.getByRole("button", { name: "Shortcut for Preferences…" });
-  const selectRow = panel.locator(".kr").filter({ has: page.getByText("Select", { exact: true }) });
+  const selectRow = panel.locator(".preference-shortcut").filter({ has: page.getByText("Select", { exact: true }) });
   await prefsBadge.click();
   await prefsBadge.press("Control+p");
   await expect(prefsBadge).toHaveText(/P/);

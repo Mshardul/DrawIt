@@ -1,3 +1,4 @@
+import "./preferences.css";
 import { openDialog, type DialogControls, type DialogFooter } from "./dialog.ts";
 import type { Action } from "./actions.ts";
 import type { SavingPrefs } from "./autosave.ts";
@@ -52,10 +53,11 @@ function build(
   opened += 1;
   const prefix = `prefs-${String(opened)}`;
   const list = document.createElement("div");
-  list.className = "tabs";
+  list.className = "preferences-nav";
   list.setAttribute("role", "tablist");
+  list.setAttribute("aria-orientation", "vertical");
   const body = document.createElement("div");
-  body.className = "tab-panels";
+  body.className = "preferences-content";
   const tabs = new Map<Tab, HTMLButtonElement>();
   const panels = new Map<Tab, HTMLElement>();
   const tabListeners = new Set<(tab: Tab) => void>();
@@ -75,20 +77,20 @@ function build(
     }
     if (active === name) return;
     active = name;
+    body.scrollTop = 0;
     for (const listener of tabListeners) listener(name);
   };
 
   for (const name of TABS) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "tab";
     button.id = `${prefix}-tab-${name}`;
     button.setAttribute("role", "tab");
     button.setAttribute("aria-controls", `${prefix}-panel-${name}`);
     button.textContent = name;
     button.addEventListener("click", () => { select(name, false); });
     button.addEventListener("keydown", (event) => {
-      const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+      const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (step === 0) return;
       event.preventDefault();
       const next = TABS[(TABS.indexOf(name) + step + TABS.length) % TABS.length];
@@ -96,7 +98,6 @@ function build(
     });
     tabs.set(name, button);
     const panel = document.createElement("div");
-    panel.className = "tab-panel";
     panel.id = `${prefix}-panel-${name}`;
     panel.setAttribute("role", "tabpanel");
     panel.setAttribute("aria-labelledby", button.id);
@@ -119,7 +120,7 @@ function build(
   select("General", false);
 
   const wrap = document.createElement("div");
-  wrap.className = "prefs";
+  wrap.className = "preferences-layout";
   wrap.append(list, body);
   return {
     element: wrap,
@@ -135,14 +136,7 @@ function interfaceSection(layout: Layout): HTMLElement {
   heading.textContent = "Interface";
   section.append(heading);
   for (const part of LAYOUT_PARTS) {
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = layout.shown(part);
-    box.addEventListener("change", () => { layout.setShown(part, box.checked); });
-    const label = document.createElement("label");
-    label.className = "pref-row";
-    label.append(box, PART_NAMES[part]);
-    section.append(label);
+    section.append(checkRow(PART_NAMES[part], layout.shown(part), (on) => { layout.setShown(part, on); }));
   }
   const reset = document.createElement("button");
   reset.type = "button";
@@ -150,10 +144,10 @@ function interfaceSection(layout: Layout): HTMLElement {
   reset.textContent = "Reset layout";
   reset.addEventListener("click", () => { layout.reset(); });
   const note = document.createElement("span");
-  note.className = "note";
+  note.className = "preferences-note";
   note.textContent = "Panel widths and toolbar position";
   const row = document.createElement("div");
-  row.className = "pref-row";
+  row.className = "preferences-row";
   row.append(reset, note);
   section.append(row);
   return section;
@@ -165,7 +159,7 @@ function checkRow(label: string, checked: boolean, onChange: (on: boolean) => vo
   box.checked = checked;
   box.addEventListener("change", () => { onChange(box.checked); });
   const row = document.createElement("label");
-  row.className = "pref-row";
+  row.className = "preferences-row";
   row.append(box, label);
   return row;
 }
@@ -184,7 +178,7 @@ function radioRows<T extends string>(
     radio.checked = current === value;
     radio.addEventListener("change", () => { onChange(value); });
     const row = document.createElement("label");
-    row.className = "pref-row";
+    row.className = "preferences-row";
     row.append(radio, text);
     return row;
   });
@@ -203,7 +197,7 @@ function canvasSection(canvas: CanvasPrefs, prefix: string): HTMLElement {
 
   const size = document.createElement("input");
   size.type = "number";
-  size.className = "num";
+  size.className = "f preferences-grid-size";
   size.min = String(GRID_SIZE_MIN);
   size.max = String(GRID_SIZE_MAX);
   size.step = "1";
@@ -215,14 +209,14 @@ function canvasSection(canvas: CanvasPrefs, prefix: string): HTMLElement {
     if (next !== null) canvas.setGrid({ size: next });
   });
   const unit = document.createElement("span");
-  unit.className = "note";
+  unit.className = "preferences-note";
   unit.textContent = "px";
   const sizeRow = document.createElement("label");
-  sizeRow.className = "pref-row";
+  sizeRow.className = "preferences-row";
   sizeRow.append("Grid size", size, unit);
 
   const wheelLabel = document.createElement("div");
-  wheelLabel.className = "note pref-row";
+  wheelLabel.className = "preferences-note preferences-wheel-label";
   wheelLabel.textContent = "Mouse wheel";
   section.append(
     sizeRow,
@@ -274,7 +268,8 @@ function shortcutsSection(shortcuts: ShortcutPrefs): { element: HTMLElement; ref
   let conflict: { id: string; label: string; title: string } | null = null;
 
   const focusBadge = (id: string): void => {
-    list.querySelector<HTMLElement>(`[data-shortcut-id="${CSS.escape(id)}"]`)?.focus();
+    const target = list.querySelector<HTMLElement>(`[data-shortcut-id="${CSS.escape(id)}"]`) ?? search;
+    target.focus();
   };
 
   const paint = (): void => {
@@ -301,6 +296,7 @@ function shortcutsSection(shortcuts: ShortcutPrefs): { element: HTMLElement; ref
             recordingId = null;
             conflict = null;
             paint();
+            focusBadge(action.id);
           },
           onConflict: (id, label, title) => {
             conflict = { id, label, title };
@@ -312,6 +308,7 @@ function shortcutsSection(shortcuts: ShortcutPrefs): { element: HTMLElement; ref
             conflict = null;
             shortcuts.setOverride(id, value);
             paint();
+            focusBadge(id);
           },
         }));
       }
@@ -342,24 +339,24 @@ function shortcutRow(
 ): HTMLElement {
   const wrap = document.createElement("div");
   const row = document.createElement("div");
-  row.className = "kr";
+  row.className = "preference-shortcut";
   const name = document.createElement("span");
-  name.className = "sp";
+  name.className = "preference-shortcut-name";
   name.textContent = action.title;
   const badge = document.createElement("button");
   badge.type = "button";
-  badge.className = "k";
+  badge.className = "preference-key";
   badge.dataset.shortcutId = action.id;
   badge.setAttribute("aria-label", `Shortcut for ${action.title}`);
   const shipped = shortcuts.defaults.get(action.id);
   if (state.conflict) {
-    badge.classList.add("bad");
+    badge.classList.add("conflicting");
     badge.textContent = state.conflict.label;
   } else if (state.recording) {
     badge.classList.add("recording");
     badge.textContent = "…";
   } else if (action.key === undefined) {
-    badge.classList.add("muted");
+    badge.classList.add("unassigned");
     badge.textContent = NOT_SET;
   } else {
     badge.textContent = keyLabel(action.key, shortcuts.mac);
@@ -384,27 +381,17 @@ function shortcutRow(
     state.onSet(action.id, chord);
   });
 
-  const reset = document.createElement("button");
-  reset.type = "button";
-  reset.className = "reset";
-  const clear = document.createElement("button");
-  clear.type = "button";
-  clear.className = "reset";
-  const canReset = differsFromDefault(action.key, shipped);
-  const canClear = action.key !== undefined;
-  if (canReset) {
-    reset.textContent = "Reset";
-    reset.addEventListener("click", () => { state.onSet(action.id, "default"); });
+  row.append(name, badge);
+  if (differsFromDefault(action.key, shipped)) {
+    row.append(shortcutControl("Reset", () => { state.onSet(action.id, "default"); }));
   }
-  if (canClear) {
-    clear.textContent = "Clear";
-    clear.addEventListener("click", () => { state.onSet(action.id, null); });
+  if (action.key !== undefined) {
+    row.append(shortcutControl("Clear", () => { state.onSet(action.id, null); }));
   }
-  row.append(name, badge, reset, clear);
   wrap.append(row);
   if (state.conflict) {
     const err = document.createElement("div");
-    err.className = "err pad-xs";
+    err.className = "err preferences-conflict";
     err.setAttribute("role", "alert");
     err.textContent = conflictMessage(state.conflict.label, state.conflict.title);
     wrap.append(err);
@@ -412,10 +399,18 @@ function shortcutRow(
   return wrap;
 }
 
-/** Shows the warning at the top of the panels while the store has changes it cannot write. */
+function shortcutControl(label: "Reset" | "Clear", activate: () => void): HTMLButtonElement {
+  const control = document.createElement("button");
+  control.type = "button";
+  control.className = `preference-key-action ${label.toLowerCase()}`;
+  control.textContent = label;
+  control.addEventListener("click", activate);
+  return control;
+}
+
 function warnWhileUnsaved(panels: HTMLElement, store: PreferenceStore): () => void {
   const warning = document.createElement("div");
-  warning.className = "err";
+  warning.className = "err preferences-warning";
   warning.setAttribute("role", "alert");
   warning.textContent = UNSAVED;
   const show = (): void => {
@@ -428,7 +423,6 @@ function warnWhileUnsaved(panels: HTMLElement, store: PreferenceStore): () => vo
 
 const DONE: DialogFooter = { choices: [{ label: "Done", kind: "primary" }] };
 
-/** The Preferences dialog, over whatever screen is showing. Resolves when it is closed. */
 export async function openPreferences(
   parent: HTMLElement,
   store: PreferenceStore,
@@ -489,7 +483,7 @@ export async function openPreferences(
     body: element,
     choices: DONE.choices,
     prepare: (sheet, controls) => {
-      sheet.classList.add("prefs-sheet");
+      sheet.classList.add("preferences-dialog");
       setFooter = controls.setFooter;
     },
   });

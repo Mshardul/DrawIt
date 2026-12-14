@@ -21,11 +21,16 @@ export function defaultSize(entry: LibraryEntry, packs: ShapeSource): Size {
 
 export function describePreview(entry: LibraryEntry, packs: ShapeSource, measurer: TextMeasurer): Preview {
   const size = defaultSize(entry, packs);
+  const rounded = entry.shape === "core.rounded-rect";
   const doc: DiagramDocument = {
     version: 1,
     plugins: [],
-    elements: [{ kind: "node", id: ID, shape: entry.shape }],
-    style: { theme: { name: "default", colors: {}, fonts: {}, sizes: {}, spaces: {} }, classes: [], overrides: [] },
+    elements: [{ kind: "node", id: ID, shape: rounded ? "rect" : entry.shape }],
+    style: {
+      theme: { name: "default", colors: {}, fonts: {}, sizes: {}, spaces: {} },
+      classes: [],
+      overrides: rounded ? [{ id: ID, props: { radius: 24 } }] : [],
+    },
     layout: [{ id: ID, x: 0, y: 0, w: size.w, h: size.h }],
   };
   return { nodes: describeDiagram(doc, measurer, { packs, hideText: new Set([ID]) }), size };

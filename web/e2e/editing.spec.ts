@@ -77,6 +77,26 @@ test("a right-click opens the selection menu and a ctrl-click does not", async (
   expect(await selection(page)).toEqual(["a", "b"]);
 });
 
+test("the selection menu separates object, selection, arrange, and style actions", async ({ page }) => {
+  const point = await at(page, 90, 65);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("separator")).toHaveCount(3);
+  await expect(menu.locator('[role="separator"] + button')).toHaveText([
+    /^Select inside/, /^Align left/, /^Copy style/,
+  ]);
+});
+
+test("the selection menu keeps every action reachable in a short window", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 480 });
+  const point = await at(page, 90, 65);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Paste style" })).toBeVisible();
+  await menu.evaluate((panel) => { panel.scrollTop = panel.scrollHeight; });
+  await expect(menu.getByRole("menuitem", { name: "Paste style" })).toBeInViewport({ ratio: 1 });
+});
+
 test("arming an alias presses only that tile", async ({ page }) => {
   const shapes = library(page);
   await shapes.getByRole("button", { name: "Class", exact: true }).click();

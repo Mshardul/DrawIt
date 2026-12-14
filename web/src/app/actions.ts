@@ -13,6 +13,7 @@ export interface ActionKey {
 }
 
 export type ActionGroup = "tools" | "editing" | "view" | "files";
+type SelectionMenuGroup = "object" | "selection" | "arrange" | "style";
 
 export interface Action {
   id: string;
@@ -23,8 +24,7 @@ export interface Action {
   duringTyping?: boolean;
   /** Stop the browser from taking the key even when the action cannot run. */
   swallow?: boolean;
-  /** Shown in the menu for the selection. */
-  menu?: boolean;
+  menu?: SelectionMenuGroup;
   enabled: () => boolean;
   run: () => void;
 }
@@ -128,21 +128,21 @@ const DISTRIBUTE: { id: string; title: string; axis: Axis }[] = [
 
 function selectionActions(host: ActionHost): Action[] {
   const s = host.selection;
-  const item = (id: string, title: string, enabled: () => boolean, run: () => void, swallow = false): Action => ({
-    id, title, group: "editing", menu: true, swallow, enabled, run,
+  const item = (menu: SelectionMenuGroup, id: string, title: string, enabled: () => boolean, run: () => void, swallow = false): Action => ({
+    id, title, group: "editing", menu, swallow, enabled, run,
   });
   return [
-    item("delete", "Delete", () => s.canDelete(), () => { s.delete(); }),
-    item("duplicate", "Duplicate", () => s.canDuplicate(), () => { s.duplicate(); }, true),
-    item("lock", "Lock", () => s.canLock(), () => { s.lock(); }, true),
-    item("select-inside", "Select inside", () => s.canSelectInside(), () => { s.selectInside(); }, true),
-    item("select-all", "Select all", () => s.canSelectAll(), () => { s.selectAll(); }, true),
-    ...ALIGN.map(({ id, title, mode }) => item(id, title, () => s.canAlign(mode), () => { s.align(mode); })),
-    ...DISTRIBUTE.map(({ id, title, axis }) => item(id, title, () => s.canDistribute(axis), () => { s.distribute(axis); })),
-    item("bring-to-front", "Bring to front", () => s.canStack("front"), () => { s.stack("front"); }),
-    item("send-to-back", "Send to back", () => s.canStack("back"), () => { s.stack("back"); }),
-    item("copy-style", "Copy style", () => s.canCopyStyle(), () => { s.copyStyle(); }),
-    item("paste-style", "Paste style", () => s.canPasteStyle(), () => { s.pasteStyle(); }),
+    item("object", "delete", "Delete", () => s.canDelete(), () => { s.delete(); }),
+    item("object", "duplicate", "Duplicate", () => s.canDuplicate(), () => { s.duplicate(); }, true),
+    item("object", "lock", "Lock", () => s.canLock(), () => { s.lock(); }, true),
+    item("selection", "select-inside", "Select inside", () => s.canSelectInside(), () => { s.selectInside(); }, true),
+    item("selection", "select-all", "Select all", () => s.canSelectAll(), () => { s.selectAll(); }, true),
+    ...ALIGN.map(({ id, title, mode }) => item("arrange", id, title, () => s.canAlign(mode), () => { s.align(mode); })),
+    ...DISTRIBUTE.map(({ id, title, axis }) => item("arrange", id, title, () => s.canDistribute(axis), () => { s.distribute(axis); })),
+    item("arrange", "bring-to-front", "Bring to front", () => s.canStack("front"), () => { s.stack("front"); }),
+    item("arrange", "send-to-back", "Send to back", () => s.canStack("back"), () => { s.stack("back"); }),
+    item("style", "copy-style", "Copy style", () => s.canCopyStyle(), () => { s.copyStyle(); }),
+    item("style", "paste-style", "Paste style", () => s.canPasteStyle(), () => { s.pasteStyle(); }),
   ];
 }
 

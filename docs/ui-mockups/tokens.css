@@ -84,14 +84,15 @@
 
   /* icons and thumbnails */
   --icon-sm: 18px;
+  --pref-icon-column: 195px;
   --icon-md: 22px;
-  --icon-tool-w: 24px;
-  --icon-tool-h: 18px;
-  --icon-tile-w: 34px;
-  --icon-tile-h: 26px;
+  --icon-tool-w: 22px;
+  --icon-tool-h: 22px;
+  --icon-tile-w: 40px;
+  --icon-tile-h: 32px;
   --icon-stroke: 1.4;
-  --icon-stroke-tile: 1.5;
-  --icon-stroke-tool: 2;
+  --icon-stroke-tile: 1.4;
+  --icon-stroke-tool: 1.4;
   --thumb-card-w: 130px;
   --thumb-card-h: 82px;
   --thumb-preview-w: 220px;
@@ -105,8 +106,8 @@
   --viewer-nav-border: var(--color-line);
   --viewer-nav-pad-y: var(--space-4);
   --viewer-nav-pad-x: var(--space-8);
-  --viewer-nav-gap-y: var(--space-3);
-  --viewer-nav-gap-x: 22px;
+  --viewer-nav-gap: var(--space-2);
+  --viewer-scroll-offset: calc(var(--viewer-nav-pad-y) + var(--space-11) + var(--viewer-nav-pad-y));
   --viewer-button-pad-y: var(--space-2);
   --viewer-button-pad-x: var(--space-5);
   --viewer-note-max: 1000px;
@@ -132,6 +133,13 @@
   --header-gap: var(--space-6);
   --header-title-size: var(--font-size-h1);
   --header-title-weight: var(--font-weight-strong);
+  --brand-pad-y: var(--space-1);
+  --brand-pad-x: var(--space-2);
+  --brand-radius: var(--radius-lg);
+  --brand-mark: var(--space-10);
+  --brand-mark-icon: var(--space-7);
+  --hero-mark: 72px;
+  --hero-mark-icon: 40px;
 
   /* buttons */
   --btn-pad-y: var(--space-2);
@@ -179,6 +187,7 @@
   --menu-pad: var(--space-2);
   --menu-item-pad-y: var(--space-3);
   --menu-item-pad-x: var(--space-5);
+  --context-disabled: #999;
   --tag-pad-y: 1px;
   --tag-pad-x: var(--space-4);
 
@@ -191,10 +200,7 @@
   --sheet-head-pad-y: var(--space-6);
   --sheet-foot-pad-y: var(--space-5);
   --sheet-gap: var(--space-5);
-  --sheet-width-sm: 420px;
-  --sheet-width-md: 460px;
-  --sheet-width-lg: 620px;
-  --sheet-width-xl: 700px;
+  --sheet-width: 620px;
   --sheet-width-palette: 520px;
   --sheet-max-height: 520px;
   --sheet-max-height-tall: 720px;
@@ -227,6 +233,12 @@
   --resizer-active: var(--color-accent);
   --panel-label-size: var(--font-size-tiny);
   --arrange-columns: 6;
+  --prop-icon: 26px;
+  --prop-tool: 22px;
+  --prop-step: 16px;
+  --prop-pad-step: 18px;
+  --prop-pad-both: 40px;
+  --win-height-props: 980px;
   --tile-height: 44px;
   --tile-radius: 5px;
   --tile-columns: 4;
@@ -247,6 +259,7 @@
   --pill-gap: var(--space-1);
   --pill-inset: var(--space-6);
   --pill-button: 30px;
+  --toolbar-button: 28px;
   --pill-button-narrow: 24px;
   --pill-button-icon: 28px;
   --pill-divider-height: 20px;
@@ -254,6 +267,7 @@
   --pill-text-pad: var(--space-4);
   --pill-text-pad-compact: var(--space-3);
   --pill-name-max: 110px;
+  --coord-box-min: 36px;
   --toolbar-bottom: var(--space-7);
   --toolbar-moved-x: 300px;
   --toolbar-moved-y: 230px;
@@ -276,6 +290,8 @@
   --notice-top: calc(var(--pill-inset) + var(--pill-button) + 2 * var(--pill-pad) + var(--space-4));
   --notice-pad-y: var(--space-5);
   --notice-pad-x: var(--space-6);
+  --alert-width: 320px;
+  --control-example-width: 255px;
 
   /* controls inside dialogs */
   --check-size: 12px;
@@ -284,16 +300,14 @@
   --radio-dot-edge: 48%;
   --seg-pad-y: var(--space-2);
   --seg-pad-x: var(--space-7);
-  --key-width: 96px;
-  --key-pad-y: var(--space-1);
-  --key-pad-x: var(--space-4);
   --key-cap-pad-x: var(--space-3);
-  --shortcut-reset-width: 44px;
   --prefs-nav-width: 150px;
-  --prefs-min-height: 300px;
-  --prefs-body-max-height: 560px;
-  --prefs-body-pad-y: var(--space-7);
-  --prefs-body-pad-x: 18px;
+  --prefs-sheet-width: 700px;
+  --prefs-sheet-height: 680px;
+  --prefs-content-pad-x: 18px;
+  --prefs-grid-width: 64px;
+  --prefs-key-width: 96px;
+  --prefs-key-action-width: 44px;
   --export-gap: var(--space-9);
   --export-preview-height: 140px;
   --palette-item-pad-y: var(--space-4);

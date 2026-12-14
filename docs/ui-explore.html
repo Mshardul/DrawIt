@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DrawIt mockup options</title>
+<!-- Options that are not part of the mockup index. Same components as the mockups. Open straight from disk. -->
+<link rel="stylesheet" href="ui-mockups/tokens.css">
+<link rel="stylesheet" href="ui-mockups/styles.css">
+<link rel="stylesheet" href="ui-mockups/preferences.css">
+<link rel="stylesheet" href="ui-mockups/shortcuts.css">
+<link rel="stylesheet" href="ui-mockups/controls.css">
+<style>
+.win.win-wide { width: 1400px; max-width: none; height: 860px; }
+</style>
+</head>
+<body>
+<div class="ctl" id="ctl"></div>
+<div class="stack" id="stack"></div>
+<div class="control-alert-slot" id="control-alert-slot" aria-live="polite"></div>
+<script src="ui-mockups/shapes.js"></script>
+<script src="ui-mockups/drift.js"></script>
+<script src="ui-mockups/components.js"></script>
+<script src="ui-mockups/preferences.js"></script>
+<script src="ui-mockups/shortcuts.js"></script>
+<script src="ui-mockups/controls.js"></script>
+<script src="ui-mockups/catalogue.js"></script>
+<script>
+const { contextMenu, editor, firstRun, iconSheet, preferencesIconSheet } = Mock;
+mountCatalogue([
+  ["Floating symbols", [
+    ["Mid", "Mixed-size symbols enter through an edge, wander the whole board, then leave through an edge. Turn speed changes.", () => firstRun()],
+    ["Narrow, mid", "The same motion on a narrower board. Fewer symbols, and they are smaller.", () => firstRun(), 0, "win-narrower"],
+    ["Wide, mid", "The same motion on a wider board. More symbols, and they are larger.", () => firstRun(), 0, "win-wide"]
+  ]],
+  MockPreferences.group(MockShortcuts.group),
+  ["Canvas", [
+    ["Context menu", 'Each group has a title and an icon row. Grey icons cannot run for this selection. See the <a href="ui-mockups.html#canvas/context-menu">text menu</a>.', () => editor({ panel: "node", extra: contextMenu }), 1, "win-tall"],
+  ]],
+  ["Properties", [
+    ["Nothing selected", 'The panel shows grid, snap and grid size. See the <a href="ui-mockups.html#properties/nothing-selected">canvas with Properties hidden</a>.', () => editor({ panel: "empty", noLib: 1 }), 1, "win-props"],
+  ]],
+  ["Reference", [], [
+    ["Icons", [
+      ["Button icons", "Editor, start screen, and context menu icons with their names.", () => iconSheet({ includeContext: true }), 1, "win-tall"],
+      ["Preferences icons", "Navigation, settings, shortcuts, and alerts. Each icon appears at its display size.", preferencesIconSheet, 0, "pref-icon-view"],
+    ]],
+    MockControls.group,
+    MockShortcuts.reference,
+  ]],
+]);
+</script></body></html>

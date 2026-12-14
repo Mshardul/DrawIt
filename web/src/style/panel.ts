@@ -54,6 +54,8 @@ function swatch(colour: string): SVGSVGElement {
 const text = (value: FieldValue): string =>
   value.state === "same" && (typeof value.value === "string" || typeof value.value === "number") ? String(value.value) : "";
 
+const fieldLabel = ({ def }: PanelField): string => def.key === "radius" ? "Corner radius" : def.name;
+
 export function createStylePanel(host: StylePanelHost): StylePanel {
   const element = document.createElement("aside");
   element.className = "style-panel";
@@ -174,10 +176,11 @@ export function createStylePanel(host: StylePanelHost): StylePanel {
 
   const build = (field: PanelField): Row => {
     const input = control(field);
-    input.setAttribute("aria-label", field.def.name);
+    const name = fieldLabel(field);
+    input.setAttribute("aria-label", name);
     const clear = document.createElement("button");
     clear.type = "button";
-    iconButton(clear, "clear", `Clear ${field.def.name}`);
+    iconButton(clear, "clear", `Clear ${name.toLowerCase()}`);
     const row: Row = { field, input, clear };
     if (field.def.type === "colour" || field.def.type === "fill") {
       const pick = document.createElement("button");
@@ -286,7 +289,7 @@ export function createStylePanel(host: StylePanelHost): StylePanel {
           geometry,
           ...rows.map((row) => {
             const label = document.createElement("label");
-            label.append(row.field.def.name, row.input);
+            label.append(fieldLabel(row.field), row.input);
             const line = document.createElement("div");
             line.className = "style-row";
             line.append(label, ...(row.pick ? [row.pick] : []), row.clear);

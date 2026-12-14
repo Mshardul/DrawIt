@@ -3,15 +3,15 @@ import { setTip } from "./tooltip.ts";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const SHAPES = {
-  select: '<path d="M5 3l11 7.5-5 .8-2.7 4.7z"/>',
-  hand: '<path d="M6.5 11.5V5.2a1.2 1.2 0 012.4 0V9.5M8.9 9.5V3.8a1.2 1.2 0 012.4 0v5.7M11.3 9.5V4.8a1.2 1.2 0 012.4 0v4.9M13.7 9.7V7a1.2 1.2 0 012.4 0v4.8c0 3.6-2 5.9-5.2 5.9-2.4 0-3.7-1-5-3L3.7 11.3a1.2 1.2 0 011.9-1.4l.9 1.1"/>',
+  select: '<path d="M3 3.2l14 8.4-6.2 1-3.2 5.6z"/>',
+  hand: '<path d="M5.3 11.4V5.1a1.45 1.45 0 012.9 0V9.6M8.2 9.6V3.3a1.45 1.45 0 012.9 0v6.3M11.1 9.6V4.3a1.45 1.45 0 012.9 0v5.5M14 9.8V6.9a1.45 1.45 0 012.85 0v5.9c0 4.1-2.4 6.6-6.2 6.6-2.9 0-4.5-1.2-6-3.4L3.15 11.3a1.45 1.45 0 012.35-1.7l1.15 1.4"/>',
   rect: '<rect x="3" y="5" width="14" height="10" rx="1"/>',
-  ellipse: '<ellipse cx="10" cy="10" rx="7.2" ry="5.5"/>',
-  line: '<path d="M4 16L16 4"/>',
-  arrow: '<path d="M4 16L16 4M9 4h7v7"/>',
-  text: '<path d="M4 6.5V4h12v2.5M10 4v12M7.5 16h5"/>',
-  frame: '<path d="M6 2.5v15M14 2.5v15M2.5 6h15M2.5 14h15"/>',
-  image: '<rect x="3" y="4" width="14" height="12" rx="1"/><circle cx="7.3" cy="8" r="1.4"/><path d="M4 15l4.7-4.7 3.1 3.1 2-2L17 14.6"/>',
+  ellipse: '<ellipse cx="10" cy="10" rx="7" ry="5.4"/>',
+  line: '<path d="M3 16.5L17 3.5"/>',
+  arrow: '<path d="M3 16.5L17 3.5M10.2 3.5H17v6.8"/>',
+  text: '<path d="M3 6.4V3.5h14v2.9M10 3.5v13M7.4 16.5h5.2"/>',
+  frame: '<path d="M6.2 3v14M13.8 3v14M3 6.2h14M3 13.8h14"/>',
+  image: '<rect x="3" y="4" width="14" height="12" rx="1"/><circle cx="7.2" cy="8" r="1.4"/><path d="M3.8 15.2l4.6-4.6 3 3 2-2 3.6 3.2"/>',
   home: '<path d="M3.5 9L10 3.5 16.5 9M5.5 8v8.5h9V8"/>',
   undo: '<path d="M7 5L3.5 8.5 7 12M4 8.5h8a4 4 0 010 8h-2"/>',
   redo: '<path d="M13 5l3.5 3.5L13 12M16 8.5H8a4 4 0 000 8h2"/>',

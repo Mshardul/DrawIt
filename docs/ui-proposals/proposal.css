@@ -1,0 +1,28 @@
+/* Proposal pages only. The UI mockup does not load this file. */
+:root { --proposal-bar: 3px; }
+.banner { margin: 0; padding: var(--space-5) var(--space-8); background: var(--color-warn-bg); color: var(--color-warn); font-size: var(--font-size-note); }
+.stage { display: flex; gap: var(--space-10); align-items: flex-start; padding: var(--space-8); }
+.sty.proposal { height: auto; border: var(--border-width) solid var(--panel-border); border-radius: var(--radius-lg); }
+.sty.proposal .in { overflow: visible; }
+.proposal .f1 i { font-size: var(--font-size-tiny); }
+.proposal .f1 b, .proposal .opt { font-size: var(--font-size-base); }
+.proposal .gt { margin: var(--space-9) 0 var(--space-4); font-size: var(--font-size-h1); font-weight: var(--font-weight-strong); color: var(--color-text); line-height: 1.2; }
+.proposal .gt:first-child { margin-top: 0; }
+.proposal .lone { margin-top: var(--space-9); }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.g2 .f1 { margin-bottom: 0; }
+.proposal.mark .gt::after { content: ""; display: block; width: var(--space-11); height: var(--border-width-key); margin-top: var(--space-2); background: var(--color-accent); }
+.proposal.bar .block { border-left: var(--proposal-bar) solid var(--color-accent); padding-left: var(--space-4); margin-bottom: var(--space-8); }
+.proposal.bar .gt { margin-top: 0; }
+.swatch { width: var(--font-size-h1); height: var(--font-size-h1); border: var(--border-width) solid var(--color-line); border-radius: var(--radius-round); flex: none; }
+.seg { display: flex; width: 100%; }
+.seg span { flex: 1; text-align: center; font-size: var(--font-size-tiny); padding: var(--space-1) 0; border: var(--border-width) solid var(--color-line); margin-left: calc(-1 * var(--border-width)); background: var(--color-surface); }
+.seg span:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); margin-left: 0; }
+.seg span:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.seg span.on { background: var(--color-tint); border-color: var(--color-accent); }
+.samples { display: flex; flex-direction: column; gap: var(--space-4); }
+.samples svg { width: 160px; height: 36px; stroke: var(--color-text); fill: none; stroke-width: var(--border-width-key); stroke-linecap: round; }
+.samples .fl { fill: var(--color-text); stroke: none; }
+.samples .dashed { stroke-dasharray: 7 5; }
+.samples .dotted { stroke-dasharray: 0 6; }
+.cap { font-size: var(--font-size-tiny); color: var(--color-muted); }

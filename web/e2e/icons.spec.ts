@@ -72,6 +72,39 @@ test("a tooltip shows the key of an icon button", async ({ page }) => {
   await expect(page.getByRole("tooltip")).toHaveText("GridG");
 });
 
+test("toolbar drawings share one width", async ({ page }) => {
+  await start(page, "file");
+  const widths = await page.locator(".toolbar svg.icon").evaluateAll((icons) =>
+    icons.map((icon) => {
+      const svg = icon as SVGSVGElement;
+      const parts = [...svg.querySelectorAll("path, rect, ellipse, circle, line, polygon")];
+      let min = Infinity;
+      let max = -Infinity;
+      for (const part of parts) {
+        const box = (part as SVGGraphicsElement).getBBox();
+        min = Math.min(min, box.x);
+        max = Math.max(max, box.x + box.width);
+      }
+      return max - min;
+    }),
+  );
+  expect(widths.length).toBe(9);
+  for (const width of widths) expect(width).toBeCloseTo(widths[0] ?? 0, 1);
+});
+
+test("toolbar icons are larger than pill icons without thickening the stroke", async ({ page }) => {
+  await start(page, "file");
+  const tool = page.locator(".toolbar svg.icon[data-icon='select']");
+  const home = page.locator(".pill svg.icon[data-icon='home']");
+  await expect(tool).toHaveCSS("width", "22px");
+  await expect(home).toHaveCSS("width", "18px");
+  for (const icon of [tool, home]) {
+    const stroke = icon.locator("path");
+    await expect(stroke).toHaveCSS("stroke-width", "1.4px");
+    await expect(stroke).toHaveCSS("vector-effect", "non-scaling-stroke");
+  }
+});
+
 test("the save state stays written out", async ({ page }) => {
   await start(page, "file");
   await expect(page.locator(".pill button.save")).toHaveText("Saved");

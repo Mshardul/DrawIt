@@ -92,6 +92,7 @@ import { askMove, askName } from "./create.ts";
 import { askBrowse, askImport } from "./pick.ts";
 import { openPreferences } from "./preferences.ts";
 import { preferenceStore } from "./preference-store.ts";
+import { driftField, nodesMark, startDrift } from "./drift.ts";
 import { homeModel, type ProjectCard, type RecentCard } from "./home.ts";
 import { landingModel, listingSignature, liveRecent, prunedPatch, recordOpened, reviseRecent, watchListing, type LandingCard, type RecentEdit } from "./landing.ts";
 import { moveToProject } from "./move.ts";
@@ -269,7 +270,7 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
   let textEdit: TextEdit | null = null;
   let armedName: string | null = null;
   let closeContextMenu = (): void => {};
-  let openMenuAt = (_x: number, _y: number): void => {};
+  let openMenuAt: (x: number, y: number) => void = () => {};
   const outline = createOutlineList({
     onSelect(id, additive) {
       const file = session.file;
@@ -332,6 +333,8 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
   withIcon(barPreferences, "gear");
   const boardActions = el("span", { className: "group", hidden: screen !== "home" }, importButton, folderButton);
   const boardNav = el("div", { className: "nav", hidden: screen === "file" }, boardActions, barPreferences);
+  const brand = el("h1");
+  brand.replaceChildren(nodesMark(), "DrawIt");
   const listing = el("nav", { className: "listing", hidden: screen === "file" });
   listing.setAttribute("aria-label", screen === "home" ? "Home" : "Files");
   const canvasWrap = el("div", { className: "stage" }, canvas, filePill, status, toolbar, imageInput);
@@ -339,7 +342,7 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
   const propertiesEdge = el("div", { className: "resizer", role: "separator", ariaLabel: "Properties width" });
   const stage = el("div", { className: "workspace", hidden: screen !== "file" }, library.element, canvasWrap, stylePanel.element, libraryEdge, propertiesEdge);
   root.replaceChildren(
-    el("header", { className: "bar" }, el("h1", { textContent: "DrawIt" }), boardNav),
+    el("header", { className: "bar" }, brand, boardNav),
     error,
     listing,
     stage,
@@ -743,6 +746,8 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
   };
 
   const showEditor = (): void => {
+    stopDrift?.();
+    stopDrift = null;
     listing.hidden = true;
     stage.hidden = false;
     status.hidden = false;
@@ -964,6 +969,24 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     tool: "shape",
     isArmed: () => armed !== null,
     place: (doc, from, to, snap) => newShapeCommand(doc, armed ?? { shape: "rect", size: { w: 160, h: 80 } }, from, to, snap),
+  });
+  canvas.addEventListener("dragover", (event) => {
+    if (!session.file || !event.dataTransfer || !library.draggedEntry(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  });
+  canvas.addEventListener("drop", (event) => {
+    const entry = library.draggedEntry(event);
+    const file = session.file;
+    if (!entry || !file) return;
+    event.preventDefault();
+    const box = canvas.getBoundingClientRect();
+    const at = screenToWorld(view, { x: event.clientX - box.left, y: event.clientY - box.top });
+    const shape = { shape: entry.shape, size: defaultSize(entry, bundledLoader) };
+    const made = newShapeCommand(file.document, shape, at, null, event.altKey ? 0 : placeHost.getGrid());
+    file.history.execute(made.command, { selection: [made.id] });
+    setTool("select");
+    refresh();
   });
   attachPlaceInput({
     ...placeHost,
@@ -1638,6 +1661,17 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     if (model.recent.length > 0) {
       blocks.push(el("h3", { className: "sec", textContent: model.recentTitle }), el("div", { className: "cards" }, ...model.recent.map((card) => diagramCard(card, false))));
     }
+    if (model.diagrams.length === 0) {
+      listing.classList.add("board");
+      const existing = listing.querySelector(":scope > .drift");
+      const field = existing instanceof HTMLElement ? existing : driftField();
+      listing.replaceChildren(field, el("div", { className: "board-page" }, ...blocks));
+      stopDrift ??= startDrift(field);
+      return;
+    }
+    stopDrift?.();
+    stopDrift = null;
+    listing.classList.remove("board");
     listing.replaceChildren(...blocks);
   };
   const fileOpen = (): boolean => session.file !== null;
@@ -1653,9 +1687,13 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
       { signature: listingSignature(files), visible: () => document.visibilityState !== "hidden" },
     );
   };
+  let stopDrift: (() => void) | null = null;
   const fillListing = async (which: "home" | "landing"): Promise<void> => {
     closeMenu();
     endListing();
+    stopDrift?.();
+    stopDrift = null;
+    listing.classList.remove("first", "board");
     const generation = listingGeneration;
     showBoard(which);
     if (which === "home") {
@@ -1666,13 +1704,18 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
       if (generation !== listingGeneration) return;
       showError(null);
       if (model.kind === "first-run") {
+        const field = driftField();
+        listing.classList.add("first");
         listing.replaceChildren(el(
           "div",
           { className: "first-run" },
+          field,
+          nodesMark(true),
           el("h2", { textContent: "Draw your first diagram" }),
-          el("p", {}, "Your projects are saved in ", el("b", { textContent: "~/DrawIt" }), " as plain text files."),
+          el("p", { textContent: "Your projects are saved in ~/DrawIt as plain text files." }),
           el("div", { className: "acts" }, way("newDiagram", "New diagram", true, makeDraft), way("newProject", "New project", false, makeProject), way("folderOpen", "Open folder…", false, browseFor), way("import", "Import a file", false, bringFile)),
         ));
+        stopDrift = startDrift(field);
         return;
       }
       const add = way("newProject", "+ New project", false, makeProject);
@@ -1689,8 +1732,9 @@ export async function startShell(root: HTMLElement, storage: StorageAdapter, opt
     }
     const files = await storage.list();
     if (generation !== listingGeneration) return;
-    paintLanding(files, await readPrefs());
+    const current = await readPrefs();
     if (generation !== listingGeneration) return;
+    paintLanding(files, current);
     followListing(files, generation);
   };
   const leaveToHome = async (): Promise<void> => {

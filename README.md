@@ -6,6 +6,8 @@ DrawIt is a local-only diagram and infographic tool. You draw with the mouse in 
 
 [Download](https://github.com/Mshardul/DrawIt/releases/latest) · [Website](https://mshardul.github.io/DrawIt/) · [Report an issue](https://github.com/Mshardul/DrawIt/issues)
 
+![A release pipeline diagram in the DrawIt editor, with the Shapes sidebar and floating toolbar visible.](site/src/screenshots/editor.png)
+
 ## Why DrawIt
 
 - **Canvas first.** Place things where you want them, to the pixel. The file stores the positions, so a diagram looks the same tomorrow as today.
@@ -92,6 +94,8 @@ cd site
 node --test              # website build tests
 node build.mjs           # builds site/dist
 ```
+
+To regenerate the website and README screenshots, run `node site/capture-screenshots.mjs` from the repository root after installing Playwright Chromium with `pnpm --dir web exec playwright install --only-shell chromium`. The script builds the app and runs it against sample diagrams in a temporary library, then captures the screenshots with headless Chromium.
 
 | Path | Contents |
 |---|---|

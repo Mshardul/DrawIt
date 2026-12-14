@@ -21,8 +21,16 @@ export function openContextMenu(parent: HTMLElement, x: number, y: number, actio
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === "Escape") close();
   };
+  let group: Action["menu"];
   for (const action of actions) {
     if (!action.menu) continue;
+    if (group && action.menu !== group) {
+      const separator = document.createElement("div");
+      separator.className = "context-separator";
+      separator.setAttribute("role", "separator");
+      panel.append(separator);
+    }
+    group = action.menu;
     const row = document.createElement("button");
     row.type = "button";
     row.className = "context-item";

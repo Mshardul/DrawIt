@@ -1,0 +1,50 @@
+diagram version=1 title="Release pipeline" {
+  plugins core@1
+}
+
+text eyebrow "ENGINEERING  /  DELIVERY"
+text title "Release pipeline"
+text subtitle "From a change on the main branch to a verified production release."
+
+node commit "Merge to main" shape=rect class=step
+node verify "Checks pass?" shape=decision
+node stage "Deploy to staging" shape=rect class=step
+node revise "Fix and retry" shape=rect class=retry
+node release "Publish release" shape=rect class=ship
+
+edge commit verify id=build label="Run CI"
+edge verify stage id=pass label="Yes"
+edge verify revise id=fail label="No"
+edge revise commit id=retry
+edge stage release id=promote label="Smoke tests pass"
+
+style {
+  class step fill="#eef5fc" stroke="#4876a4" stroke-width=2 radius=12 color="#16324b" size=18 weight=650
+  class retry fill="#fff3e5" stroke="#bc7337" stroke-width=2 radius=12 color="#693819" size=18 weight=650
+  class ship fill="#e1f4ec" stroke="#35775f" stroke-width=2 radius=12 color="#1c5744" size=18 weight=700
+  el eyebrow color="#356d9d" font=$mono size=14 weight=700
+  el title color="#14314a" size=42 weight=750 line-height=52
+  el subtitle color="#496075" size=17
+  el verify fill="#eceafd" stroke="#7761aa" stroke-width=2 color="#463666" size=16 weight=700
+  el build stroke="#4876a4" stroke-width=2
+  el pass stroke="#35775f" stroke-width=2
+  el fail stroke="#bc7337" stroke-width=2
+  el retry stroke="#bc7337" stroke-width=2 dash=dashed route=elbow head-end=open
+  el promote stroke="#35775f" stroke-width=2
+}
+
+layout {
+  eyebrow x=0 y=0
+  title x=0 y=24
+  subtitle x=0 y=85
+  commit x=0 y=180 w=200 h=80
+  verify x=316 y=166 w=200 h=108
+  stage x=632 y=180 w=200 h=80
+  revise x=316 y=372 w=200 h=80
+  release x=632 y=372 w=200 h=80
+  build from=right to=left
+  pass from=right to=left
+  fail from=bottom to=top
+  retry from=left to=bottom via="100,412"
+  promote from=bottom to=top
+}

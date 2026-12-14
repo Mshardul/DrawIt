@@ -15,8 +15,8 @@ const tags = (node: SvgNode): string[] => [node.tag, ...node.children.flatMap(ta
 
 describe("library preview", () => {
   it("draws a pack shape at its default size", () => {
-    const preview = describePreview(entry("core.rounded-rect"), bundledLoader, monoMeasurer);
-    expect(preview.size).toEqual({ w: 160, h: 80 });
+    const preview = describePreview(entry("arch.database"), bundledLoader, monoMeasurer);
+    expect(preview.size).toEqual({ w: 96, h: 112 });
     expect(tags(preview.nodes[0] as SvgNode)).toContain("path");
   });
 
