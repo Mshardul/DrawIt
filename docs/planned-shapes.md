@@ -1,6 +1,6 @@
 # DrawIt — Planned shapes
 
-Shapes to add after v1. Built in parallel from this list, the same way category tickets used the shape standard. Spec section 9 puts this work at P3. History lives in git.
+Shape packs for [structured authoring](plan-phase-14.md). Build the packs in parallel from this list and the shape standard.
 
 Shipped packs (`core`, `arch`, `net`, `c4`, `info`, `seq`, silhouette `uml` and `erd`) are not listed here.
 
@@ -10,15 +10,15 @@ Already shipped: package, component, node, note, actor, initial, final, fork/joi
 
 | Shape | Notes |
 | --- | --- |
-| Class | Phase 11. Compartment box (name / attributes / operations), with per-field editing |
-| Interface | Phase 11. Compartment box |
-| Enum | Phase 11. Compartment box |
+| Class | Compartment box (name / attributes / operations), with per-field editing |
+| Interface | Compartment box |
+| Enum | Compartment box |
 | Use case | Stays an alias of the ellipse |
 | State | Stays an alias of the rounded rectangle |
 | Activity action | Stays an alias of the rounded rectangle |
 | Activity decision | Stays an alias of the diamond |
 | Activity merge | Stays an alias of the diamond |
-| Object / instance | Optional. Phase 11 |
+| Object / instance | Optional |
 
 Association labels and multiplicity stay text or edge labels, not shapes.
 
@@ -28,12 +28,12 @@ Already shipped: weak-entity, identifying-relationship. Library aliases today: E
 
 | Shape | Notes |
 | --- | --- |
-| Entity table | Phase 11. Name plus attribute rows, with per-field editing |
+| Entity table | Name plus attribute rows, with per-field editing |
 | Relationship | Stays an alias of the diamond |
 | Attribute | Stays an alias of the ellipse |
 | Associative / link entity | Optional |
 
-Crow’s-foot markers are edge ends, in phase 11, not shapes.
+Crow’s-foot markers are edge ends, not shapes.
 
 ## Deferred
 

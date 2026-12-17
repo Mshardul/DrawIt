@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/Mshardul/DrawIt/internal/fsx"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -86,7 +87,7 @@ func TestLibraryProjectAndOpenedFolder(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(project, "a.drawit.kdl"), "a")
 	outside := t.TempDir()
-	root, err := os.OpenRoot(outside)
+	root, err := fsx.Open(outside)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +131,7 @@ func TestOpeningAFileServesItsFolder(t *testing.T) {
 
 func TestAProjectNameCannotLeaveTheLibrary(t *testing.T) {
 	library := t.TempDir()
-	root, err := os.OpenRoot(library)
+	root, err := fsx.Open(library)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,11 +151,11 @@ func TestSwitchWaitsUntilTheFileRequestFinishes(t *testing.T) {
 	first := t.TempDir()
 	second := t.TempDir()
 	writeFile(t, filepath.Join(first, "a.txt"), "a")
-	root1, err := os.OpenRoot(first)
+	root1, err := fsx.Open(first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	root2, err := os.OpenRoot(second)
+	root2, err := fsx.Open(second)
 	if err != nil {
 		t.Fatal(err)
 	}

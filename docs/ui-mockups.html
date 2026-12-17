@@ -5,6 +5,8 @@
 <link rel="stylesheet" href="ui-mockups/tokens.css">
 <link rel="stylesheet" href="ui-mockups/styles.css">
 <link rel="stylesheet" href="ui-mockups/editor-states.css">
+<link rel="stylesheet" href="ui-mockups/preferences.css">
+<link rel="stylesheet" href="ui-mockups/shortcuts.css">
 </head>
 <body>
 <div class="ctl" id="ctl"></div>
@@ -13,10 +15,12 @@
 <script src="ui-mockups/drift.js"></script>
 <script src="ui-mockups/components.js"></script>
 <script src="ui-mockups/editor-states.js"></script>
+<script src="ui-mockups/preferences.js"></script>
+<script src="ui-mockups/shortcuts.js"></script>
 <script src="ui-mockups/catalogue.js"></script>
 <script>
 const { button: btn, iconButton: ibtn, field, selectField, dialog: dlg, crumbs, editor, home, exportDialog, iconSheet, shapeSheet, connectorSheet, message, drop, palette, firstRun, landing, blocked, diagramCard: dcard, addCard, addRow, browserRow, notice, hint, fieldBlock, pane, toolStrip, filePill, statusPill, diagramList } = Mock;
-const { contextMenu, preferences } = MockEditorStates;
+const { contextMenu } = MockEditorStates;
 const foot = (rest) => `<span class="sp"></span>${rest}`;
 const landingActs = ibtn('import','Import here')+ibtn('newDiagram','New diagram','primary');
 const landingCards = `<div class="grid">${dcard('network','Today 10:42',0,{menu:1})}${dcard('vlans','Yesterday',1,{k:'load'})}${dcard('wifi-plan','Mon',2)}${dcard('broken','Mon',2,{k:'bad'})}${dcard('rack-photo-wall','Last week',3,{k:'big'})}${addCard('+ New diagram')}</div>`;
@@ -42,7 +46,8 @@ mountCatalogue([
   ['Shapes',[
    ['Shapes','Every library shape, drawn from its pack. An alias names the shape it reuses. A repeated name names the other category.',shapeSheet,1,'win-tall'],
    ['Connectors','Every connector, with its name. Straight, then elbow.',connectorSheet,1,'win-tall']
-  ]]
+  ]],
+  MockShortcuts.reference
  ]],
  ['Dialogs',[
   ['New project','A name that already exists is refused.',()=>dlg('New project',field({value:'home Network',bad:1})+message('A project named "Home network" already exists.'),foot(btn('Cancel')+btn('Create','primary',1)),home())],
@@ -66,7 +71,7 @@ mountCatalogue([
   ['Panels hidden','Both side panels are hidden. The pills and the toolbar stay.',()=>editor({noPanels:1}),1]
  ]],
  ['Properties',[
-  ['Nothing selected','Properties is hidden. The status pill holds the grid and snap toggles. <a href="#preferences/general">General Preferences</a> holds grid size.',()=>editor({panel:'empty',noProps:1}),1,'win-props'],
+  ['Nothing selected','Properties is hidden. The status pill holds the grid and snap toggles. <a href="#preferences/canvas">Canvas Preferences</a> holds grid spacing.',()=>editor({panel:'empty',noProps:1}),1,'win-props'],
   ['Shape','A labeled shape. Align and distribute are off. Stroke has its own colour, so it can be cleared.',()=>editor({panel:'node',noLib:1}),1,'win-props'],
   ['Rectangle','A rectangle adds corner radius. Radius has its own value, so it can be cleared.',()=>editor({panel:'rect',noLib:1}),1,'win-props'],
   ['Decorative shape','A shape with no label. No text fields, and no radius.',()=>editor({panel:'shape',noLib:1}),1,'win-props'],
@@ -76,13 +81,13 @@ mountCatalogue([
   ['Image','An image has opacity, a border, and a shadow. The shadow colour can be cleared.',()=>editor({panel:'image',noLib:1}),1,'win-props']
  ]],
  ['Left pane',[
-  ['Shapes','The Shapes tab. Categories and a search box. See the <a href="#reference/shapes">shape and connector catalogue</a>.',()=>pane(),0,'win-panel win-tall'],
-  ['Shape armed','Rectangle is pressed. The rectangle tool presses this tile.',()=>pane({armed:'rect'}),0,'win-panel win-tall'],
-  ['Search','Search for rou. Rounded and Router remain.',()=>pane({query:'rou'}),0,'win-panel win-tall'],
-  ['No matches','Search for vlan. The list is empty.',()=>pane({query:'vlan'}),0,'win-panel win-tall'],
-  ['Connectors','The Connectors tab. A search box, then Straight and Elbow. See the <a href="#reference/shapes/connectors">connector catalogue</a>.',()=>pane({tab:'Connectors'}),0,'win-panel win-tall'],
-  ['Outline','Router is selected. Core rack is a text box. e1, e2 and img1 have no label, so the row is the id.',()=>pane({tab:'Outline'}),0,'win-panel win-tall'],
-  ['Outline empty','The diagram has no elements.',()=>pane({tab:'Outline',empty:1}),0,'win-panel win-tall']
+  ['Shapes','Categories and a search box.',()=>pane(),0,'win-panel win-tall','','Shapes'],
+  ['Shape armed','Rectangle tile pressed.',()=>pane({armed:'rect'}),0,'win-panel win-tall','','Shapes'],
+  ['Search','Query: rou.',()=>pane({query:'rou'}),0,'win-panel win-tall','','Shapes'],
+  ['No matches','Query: vlan.',()=>pane({query:'vlan'}),0,'win-panel win-tall','','Shapes'],
+  ['Connectors','Straight and Elbow.',()=>pane({tab:'Connectors'}),0,'win-panel win-tall','','Connectors'],
+  ['Outline','Router selected.',()=>pane({tab:'Outline'}),0,'win-panel win-tall','','Outline'],
+  ['Outline empty','No elements.',()=>pane({tab:'Outline',empty:1}),0,'win-panel win-tall','','Outline']
  ]],
  ['Toolbar',[
   ['Select','Select is active. The grip is at rest.',()=>toolStrip(),0,'win-fit'],
@@ -98,13 +103,19 @@ mountCatalogue([
   ['No cursor','The short status pill, without the cursor.',()=>statusPill('compact'),0,'win-fit']
  ]],
  ['Session',[
-  ['Changed on disk','The file changed since it was read. Autosave waits for an answer.',()=>editor({state:'Not saved',extra:notice(`<span><b>network.drawit.kdl changed on disk.</b> Keep your edits and overwrite it, or reload and lose your edits.</span><span class="sp"></span>${btn('Reload')}${btn('Keep my edits','primary')}`)}),1],
-  ['Another tab','A second tab. Use here takes the session over.',blocked]
+  ['Changed on disk','The file changed since it was read. Autosave waits for an answer.',()=>editor({state:'Not saved',extra:MockPreferences.alert('warning',`network.drawit.kdl changed on disk.`,`Keep your edits and overwrite it, or reload and lose your edits.`,`${btn('Reload')}${btn('Keep my edits','primary')}`)}),1],
+  ['Another tab','A second tab. Use here takes the session over.',blocked],
+  ['Invalid outside edit','The file changed on disk to text that does not parse. The last valid canvas stays. Saving is off until one of the three is chosen, and Reload is unavailable while the text is invalid.',()=>editor({state:'Not saved',extra:MockPreferences.alert('warning',`network.drawit.kdl does not parse.`,`Line 12, column 5.`,`${btn('Reload','secondary',1)}${btn('Save canvas as a copy')}${btn('Overwrite','primary')}`)}),1,'win-tall'],
+  ['Recovery offer','The file was open with unsaved edits when the session ended. The next open offers them with the time of the snapshot.',()=>editor({state:'Not saved',extra:MockPreferences.alert('warning',`Unsaved edits from today 10:42 were recovered.`,`Restore them, or discard them and keep the saved file.`,`${btn('Discard')}${btn('Restore','primary')}`)}),1],
+  ['Server unreachable','A persistent banner while the server cannot be reached. Edits stay on the canvas and Download keeps a copy.',()=>editor({state:'Not saved',extra:MockPreferences.alert('warning',`DrawIt cannot reach its server.`,`Your edits are not being saved.`,`${btn('Download a copy','primary')}`)}),1],
+  ['Newer file version','The file uses a newer format than this DrawIt supports. It opens read-only, and export works.',()=>editor({state:'Read-only',extra:MockPreferences.alert('warning',`network.drawit.kdl is version 3.`,`This DrawIt supports version 2, so the file is read-only. Update DrawIt to edit it.`,`${btn('Export')}`)}),1],
+  ['Unsupported output','Elements the app cannot draw show as dashed placeholders. Open shows one line with the count.',()=>editor({extra:MockPreferences.alert('warning',`3 elements cannot be drawn.`,`They show as dashed placeholders.`,`${btn('Export')}`,1)}),1]
  ]],
- preferences,
+ MockPreferences.group(MockShortcuts.group),
  ['Export',[
   ['Export','Canvas, selection, or frame, as SVG or PNG. The preview is the export, not the canvas view.',()=>exportDialog(1,0),1],
   ['Export too large','A PNG the browser cannot draw. Download stays off.',()=>exportDialog(2,1),1],
+  ['Export with placeholders','The dialog lists the elements drawn as dashed placeholders. Download stays available.',()=>exportDialog(1,0,1),1],
   ['Command palette','Every action, with its shortcut. Typing filters the list.',()=>editor()+palette('ex'),1]
  ]]
 ]);

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/Mshardul/DrawIt/internal/browser"
+	"github.com/Mshardul/DrawIt/internal/fsx"
 	"github.com/Mshardul/DrawIt/internal/prefs"
 	"github.com/Mshardul/DrawIt/internal/server"
 	"github.com/Mshardul/DrawIt/internal/webui"
@@ -79,13 +80,13 @@ func runWith(ctx context.Context, args []string, out io.Writer, open func(url st
 		}
 	}
 	library := filepath.Join(home, "DrawIt")
-	if err := os.MkdirAll(library, 0o755); err != nil {
+	if err := fsx.MkdirAll(library); err != nil {
 		return err
 	}
 
-	var root *os.Root
+	var root *fsx.Root
 	if dir != "" {
-		root, err = os.OpenRoot(dir)
+		root, err = fsx.Open(dir)
 		if err != nil {
 			return err
 		}
@@ -142,7 +143,7 @@ func runWith(ctx context.Context, args []string, out io.Writer, open func(url st
 
 func chooseFolder(cli string, store *prefs.Store) (string, error) {
 	if cli != "" {
-		info, err := os.Stat(cli)
+		info, err := fsx.StatPath(cli)
 		if err != nil {
 			return "", err
 		}
@@ -158,7 +159,7 @@ func chooseFolder(cli string, store *prefs.Store) (string, error) {
 	if folder == "" {
 		return "", nil
 	}
-	info, err := os.Stat(folder)
+	info, err := fsx.StatPath(folder)
 	if err != nil || !info.IsDir() {
 		return "", nil
 	}

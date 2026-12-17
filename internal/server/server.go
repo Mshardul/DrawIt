@@ -1,17 +1,15 @@
 package server
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
 	"net/http"
-	"os"
 	"path"
 	"path/filepath"
 	"time"
 
+	"github.com/Mshardul/DrawIt/internal/fsx"
 	"github.com/Mshardul/DrawIt/internal/prefs"
 )
 
@@ -30,7 +28,7 @@ type server struct {
 	trash func(string) error
 }
 
-func New(root *os.Root, folder, library string, assets fs.FS, store *prefs.Store, cfg Config) http.Handler {
+func New(root *fsx.Root, folder, library string, assets fs.FS, store *prefs.Store, cfg Config) http.Handler {
 	kind := ""
 	if root != nil {
 		kind = kindOf(folder, library)
@@ -72,7 +70,7 @@ func (s *server) list(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *server) fileRoot(w http.ResponseWriter, r *http.Request) (*os.Root, func(), bool) {
+func (s *server) fileRoot(w http.ResponseWriter, r *http.Request) (*fsx.Root, func(), bool) {
 	root, release, stale := s.ws.borrow(r.Header.Get(WorkspaceHeader))
 	if stale {
 		http.Error(w, "workspace is stale", http.StatusConflict)
@@ -151,11 +149,21 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot read request body", http.StatusBadRequest)
 		return
 	}
-	if info, err := root.Lstat(p); err == nil && info.IsDir() {
-		http.Error(w, "path is a folder", http.StatusBadRequest)
-		return
-	}
-	if err := parentReady(root, p); err != nil {
+	var info fs.FileInfo
+	err = root.Update(func(tx *fsx.Tx) error {
+		if existing, err := tx.Lstat(p); err == nil && existing.IsDir() {
+			return openError(http.StatusBadRequest, "path is a folder")
+		}
+		if err := parentReady(tx, p); err != nil {
+			return err
+		}
+		if err := tx.Replace(p, body); err != nil {
+			return err
+		}
+		info, err = tx.Stat(p)
+		return err
+	})
+	if err != nil {
 		var status *statusError
 		if errors.As(err, &status) {
 			http.Error(w, status.text, status.code)
@@ -164,61 +172,26 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 		openFailed(w, err)
 		return
 	}
-	if err := replace(root, p, body); err != nil {
-		openFailed(w, err)
-		return
-	}
-	info, err := root.Stat(p)
-	if err != nil {
-		openFailed(w, err)
-		return
-	}
 	writeJSONValue(w, fileInfo{Path: p, Size: info.Size(), Modified: info.ModTime().UTC()})
 }
 
 // A write may create assets/ at the top of the folder and no other folder.
-func parentReady(root *os.Root, p string) error {
+func parentReady(tx *fsx.Tx, p string) error {
 	dir := path.Dir(p)
 	if dir == "." {
 		return nil
 	}
 	if dir == "assets" {
-		err := root.Mkdir(dir, 0o755)
-		if err != nil && !errors.Is(err, os.ErrExist) {
+		err := tx.Mkdir(dir)
+		if err != nil && !errors.Is(err, fs.ErrExist) {
 			return err
 		}
 	}
-	info, err := root.Lstat(dir)
+	info, err := tx.Lstat(dir)
 	if err != nil || !info.IsDir() {
 		return openError(http.StatusBadRequest, "folder does not exist")
 	}
 	return nil
-}
-
-func replace(root *os.Root, p string, data []byte) error {
-	var suffix [6]byte
-	if _, err := rand.Read(suffix[:]); err != nil {
-		return err
-	}
-	tmp := path.Join(path.Dir(p), "."+path.Base(p)+".tmp-"+hex.EncodeToString(suffix[:]))
-	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(data)
-	if err == nil {
-		err = f.Sync()
-	}
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = root.Rename(tmp, p)
-	}
-	if err != nil {
-		_ = root.Remove(tmp)
-	}
-	return err
 }
 
 const preferencesLimit = 1 << 20

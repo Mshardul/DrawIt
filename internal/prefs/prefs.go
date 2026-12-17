@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/Mshardul/DrawIt/internal/fsx"
 )
 
 const fileName = "preferences.json"
@@ -24,8 +27,8 @@ type View struct {
 }
 
 type Store struct {
-	path string
-	mu   sync.Mutex
+	dir string
+	mu  sync.Mutex
 }
 
 func Dir() (string, error) {
@@ -37,7 +40,7 @@ func Dir() (string, error) {
 }
 
 func Open(dir string) *Store {
-	return &Store{path: filepath.Join(dir, fileName)}
+	return &Store{dir: dir}
 }
 
 func (s *Store) Read() (View, error) {
@@ -113,9 +116,17 @@ func document(obj map[string]json.RawMessage) []byte {
 }
 
 func (s *Store) load() (map[string]json.RawMessage, bool, error) {
-	b, err := os.ReadFile(s.path)
+	root, err := fsx.Open(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
 	if err != nil {
-		if os.IsNotExist(err) {
+		return nil, true, nil
+	}
+	defer func() { _ = root.Close() }()
+	b, err := root.ReadFile(fileName)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil, false, nil
 		}
 		return nil, true, nil
@@ -210,35 +221,10 @@ func (s *Store) write(obj map[string]json.RawMessage) error {
 		return err
 	}
 	body = append(body, '\n')
-	dir := filepath.Dir(s.path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(dir, ".preferences-*.tmp")
+	root, err := fsx.OpenCreating(s.dir)
 	if err != nil {
 		return err
 	}
-	tmp := f.Name()
-	done := false
-	defer func() {
-		if !done {
-			_ = os.Remove(tmp)
-		}
-	}()
-	if _, err := f.Write(body); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, s.path); err != nil {
-		return err
-	}
-	done = true
-	return nil
+	defer func() { _ = root.Close() }()
+	return root.Update(func(tx *fsx.Tx) error { return tx.Replace(fileName, body) })
 }

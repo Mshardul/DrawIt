@@ -242,7 +242,6 @@ input.f.bad { border-color: var(--color-danger); outline: var(--outline-width) s
 .hint { position: absolute; background: var(--tip-bg); color: var(--tip-color); font-size: var(--font-size-tiny); padding: var(--tip-pad-y) var(--tip-pad-x); border-radius: var(--radius-sm); white-space: nowrap; z-index: var(--z-tip); }
 .hint-moved { left: var(--hint-x); top: var(--hint-y); }
 .hint-edge { left: calc(100% + var(--hint-edge-gap)); top: 50%; }
-.notice { position: absolute; left: 50%; transform: translateX(-50%); top: var(--notice-top); width: var(--notice-width); background: var(--color-warn-bg); border: var(--border-width) solid var(--color-warn-line); color: var(--color-warn); border-radius: var(--radius-xl); box-shadow: var(--shadow-notice); padding: var(--notice-pad-y) var(--notice-pad-x); display: flex; gap: var(--space-4); align-items: center; z-index: var(--z-notice); }
 .btn.ib { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3); }
 .ic .fl { fill: currentColor; }
 .arr { display: grid; grid-template-columns: repeat(var(--arrange-columns), var(--pill-button-icon)); gap: var(--tile-gap); margin-bottom: var(--space-5); }
@@ -286,3 +285,11 @@ input.f.bad { border-color: var(--color-danger); outline: var(--outline-width) s
 .glyph [data-role="fill"] { fill: var(--color-surface); }
 .glyph [data-role="stroke"], .glyph [data-role="detail"] { fill: none; }
 .icell .alias { display: block; color: var(--color-muted); font-size: var(--font-size-tiny); }
+
+.strip-group h2 { margin: var(--space-6) var(--viewer-gutter) 0; font-size: var(--font-size-h1); }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-rows: auto auto auto; width: max-content; max-width: none; column-gap: var(--space-8); margin: 0 var(--viewer-gutter); overflow: visible; }
+.strip-wrap { overflow-x: auto; }
+.strip .view { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: var(--space-2); min-width: var(--panel-library-width); }
+.cell-title { padding-top: var(--space-5); color: var(--color-text); }
+.cell-note { font-size: var(--font-size-note); color: var(--color-muted); line-height: var(--line-height-note); }
+.strip .win { width: auto; margin: 0; }

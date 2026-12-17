@@ -5,7 +5,7 @@
   const checkmark = '<svg aria-hidden="true" viewBox="0 0 12 12"><path d="m2.4 6 2.2 2.2 5-5"/></svg>';
   const checkbox = (on) => (label) => `<span class="pref-check${on ? " on" : ""}" role="checkbox" aria-checked="${on}" aria-readonly="true" aria-label="${label}">${on ? checkmark : ""}</span>`;
   const alertIcon = { success: "check", warning: "warn", error: "error" };
-  const alert = (kind, title, detail) => `<div class="prefs-alert ${kind}">${icon(alertIcon[kind])}<div role="${kind === "success" ? "status" : "alert"}"><strong>${title}</strong><div>${detail}</div></div><button class="alert-dismiss" type="button" aria-label="Dismiss alert" data-dismiss-alert>${icon("clear")}</button></div>`;
+  const alert = (kind, title, detail, actions = "", dismissible = !actions) => `<div class="app-alert ${kind}">${icon(alertIcon[kind])}<div role="${kind === "success" ? "status" : "alert"}"><strong>${title}</strong><div>${detail}</div>${actions ? `<div class="alert-actions">${actions}</div>` : ""}</div>${dismissible ? `<button class="alert-dismiss" type="button" aria-label="Dismiss alert" data-dismiss-alert>${icon("clear")}</button>` : ""}</div>`;
 
   const tabs = [
     [["editor", "Editor", "editor"], ["canvas", "Canvas", "canvas"], ["files", "Files", "files"], ["shortcuts", "Shortcuts", "keys"]],
@@ -70,7 +70,7 @@
 
   document.addEventListener("click", (event) => {
     const dismiss = event.target.closest("[data-dismiss-alert]");
-    if (dismiss) dismiss.closest(".prefs-alert").hidden = true;
+    if (dismiss) dismiss.closest(".app-alert").hidden = true;
   });
 
   globalThis.MockPreferences = { group: gallery, icon, searchField, checkbox, alert, intro, settingsGroup: group, row, radio, keycaps, close, prefs, view };

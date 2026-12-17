@@ -7,13 +7,13 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"os"
 	"path"
 	"path/filepath"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/Mshardul/DrawIt/internal/fsx"
 	"github.com/Mshardul/DrawIt/internal/trash"
 )
 
@@ -89,7 +89,12 @@ func (s *server) library(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = root.Close() }()
-	rel, err := s.changeLibrary(root, req)
+	var rel string
+	err = root.Update(func(tx *fsx.Tx) error {
+		var err error
+		rel, err = s.changeLibrary(tx, req)
+		return err
+	})
 	if err != nil {
 		writeLibraryError(w, err)
 		return
@@ -97,18 +102,18 @@ func (s *server) library(w http.ResponseWriter, r *http.Request) {
 	writeJSONValue(w, libraryPathView{Path: rel})
 }
 
-func (s *server) openLibrary() (*os.Root, error) {
+func (s *server) openLibrary() (*fsx.Root, error) {
 	if s.ws.library == "" {
 		return nil, openError(http.StatusInternalServerError, "library is not set")
 	}
-	root, err := os.OpenRoot(s.ws.library)
+	root, err := fsx.Open(s.ws.library)
 	if err != nil {
 		return nil, openError(http.StatusInternalServerError, "cannot open the library")
 	}
 	return root, nil
 }
 
-func (s *server) changeLibrary(root *os.Root, req libraryRequest) (string, error) {
+func (s *server) changeLibrary(root *fsx.Tx, req libraryRequest) (string, error) {
 	switch req.action() {
 	case "project":
 		return createProject(root, *req.Project)
@@ -130,7 +135,7 @@ func (s *server) changeLibrary(root *os.Root, req libraryRequest) (string, error
 	}
 }
 
-func copyLibrary(root *os.Root, from, dir string) (string, error) {
+func copyLibrary(root *fsx.Tx, from, dir string) (string, error) {
 	rel, err := cleanLibraryPath(from)
 	if err != nil {
 		return "", err
@@ -156,11 +161,11 @@ func copyLibrary(root *os.Root, from, dir string) (string, error) {
 	destDir := folder
 	if intoAssets {
 		destDir = path.Join(folder, "assets")
-		if err := root.Mkdir(destDir, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+		if err := root.Mkdir(destDir); err != nil && !errors.Is(err, fs.ErrExist) {
 			return "", err
 		}
 	}
-	entries, err := fs.ReadDir(root.FS(), destDir)
+	entries, err := root.ReadDir(destDir)
 	if err != nil {
 		return "", err
 	}
@@ -168,7 +173,7 @@ func copyLibrary(root *os.Root, from, dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	data, err := fs.ReadFile(root.FS(), rel)
+	data, err := root.ReadFile(rel)
 	if err != nil {
 		return "", err
 	}
@@ -220,7 +225,7 @@ func splitExt(base string) (string, string) {
 	return base, ""
 }
 
-func deleteLibrary(root *os.Root, library, rel string, permanent bool, move func(string) error) (string, error) {
+func deleteLibrary(root *fsx.Tx, library, rel string, permanent bool, move func(string) error) (string, error) {
 	rel, err := cleanLibraryPath(rel)
 	if err != nil {
 		return "", err
@@ -284,42 +289,21 @@ func libraryAbs(library, rel string) (string, error) {
 	return abs, nil
 }
 
-func removeLibraryItem(root *os.Root, rel string) error {
-	var dirs []string
-	err := fs.WalkDir(root.FS(), rel, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			dirs = append(dirs, p)
-			return nil
-		}
-		return root.Remove(p)
-	})
-	if err != nil {
-		return err
-	}
-	for i := len(dirs) - 1; i >= 0; i-- {
-		if err := root.Remove(dirs[i]); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+func removeLibraryItem(root *fsx.Tx, rel string) error { return root.RemoveAll(rel) }
 
-func createProject(root *os.Root, name string) (string, error) {
+func createProject(root *fsx.Tx, name string) (string, error) {
 	if !allowedName(name, false) {
 		return "", openError(http.StatusBadRequest, "name is not allowed")
 	}
-	entries, err := fs.ReadDir(root.FS(), ".")
+	entries, err := root.ReadDir(".")
 	if err != nil {
 		return "", err
 	}
 	if nameTaken(entries, name, "") {
 		return "", openError(http.StatusConflict, "name exists")
 	}
-	if err := root.Mkdir(name, 0o755); err != nil {
-		if errors.Is(err, os.ErrExist) {
+	if err := root.Mkdir(name); err != nil {
+		if errors.Is(err, fs.ErrExist) {
 			return "", openError(http.StatusConflict, "name exists")
 		}
 		return "", err
@@ -327,12 +311,12 @@ func createProject(root *os.Root, name string) (string, error) {
 	return name, nil
 }
 
-func createDraft(root *os.Root) (string, error) {
+func createDraft(root *fsx.Tx) (string, error) {
 	folder, err := draftsFolder(root)
 	if err != nil {
 		return "", err
 	}
-	entries, err := fs.ReadDir(root.FS(), folder)
+	entries, err := root.ReadDir(folder)
 	if err != nil {
 		return "", err
 	}
@@ -347,7 +331,7 @@ func createDraft(root *os.Root) (string, error) {
 	return rel, nil
 }
 
-func createDiagram(root *os.Root, project, name string) (string, error) {
+func createDiagram(root *fsx.Tx, project, name string) (string, error) {
 	if !allowedName(project, false) || !allowedName(name, true) {
 		return "", openError(http.StatusBadRequest, "name is not allowed")
 	}
@@ -355,7 +339,7 @@ func createDiagram(root *os.Root, project, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	entries, err := fs.ReadDir(root.FS(), folder)
+	entries, err := root.ReadDir(folder)
 	if err != nil {
 		return "", err
 	}
@@ -370,7 +354,7 @@ func createDiagram(root *os.Root, project, name string) (string, error) {
 	return rel, nil
 }
 
-func renameLibrary(root *os.Root, from, to string) (string, error) {
+func renameLibrary(root *fsx.Tx, from, to string) (string, error) {
 	rel, err := cleanLibraryPath(from)
 	if err != nil {
 		return "", err
@@ -385,11 +369,11 @@ func renameLibrary(root *os.Root, from, to string) (string, error) {
 	return renameDiagram(root, project, file, to)
 }
 
-func renameProject(root *os.Root, from, to string) (string, error) {
+func renameProject(root *fsx.Tx, from, to string) (string, error) {
 	if !allowedName(to, false) {
 		return "", openError(http.StatusBadRequest, "name is not allowed")
 	}
-	entries, err := fs.ReadDir(root.FS(), ".")
+	entries, err := root.ReadDir(".")
 	if err != nil {
 		return "", err
 	}
@@ -408,7 +392,7 @@ func renameProject(root *os.Root, from, to string) (string, error) {
 	return to, nil
 }
 
-func renameDiagram(root *os.Root, project, file, to string) (string, error) {
+func renameDiagram(root *fsx.Tx, project, file, to string) (string, error) {
 	if !allowedName(to, true) {
 		return "", openError(http.StatusBadRequest, "name is not allowed")
 	}
@@ -416,7 +400,7 @@ func renameDiagram(root *os.Root, project, file, to string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	entries, err := fs.ReadDir(root.FS(), folder)
+	entries, err := root.ReadDir(folder)
 	if err != nil {
 		return "", err
 	}
@@ -436,8 +420,8 @@ func renameDiagram(root *os.Root, project, file, to string) (string, error) {
 	return path.Join(folder, dest), nil
 }
 
-func draftsFolder(root *os.Root) (string, error) {
-	entries, err := fs.ReadDir(root.FS(), ".")
+func draftsFolder(root *fsx.Tx) (string, error) {
+	entries, err := root.ReadDir(".")
 	if err != nil {
 		return "", err
 	}
@@ -447,8 +431,8 @@ func draftsFolder(root *os.Root) (string, error) {
 		}
 		return existing.Name(), nil
 	}
-	if err := root.Mkdir(draftsProject, 0o755); err != nil {
-		if errors.Is(err, os.ErrExist) {
+	if err := root.Mkdir(draftsProject); err != nil {
+		if errors.Is(err, fs.ErrExist) {
 			return "", openError(http.StatusConflict, "name exists")
 		}
 		return "", err
@@ -456,8 +440,8 @@ func draftsFolder(root *os.Root) (string, error) {
 	return draftsProject, nil
 }
 
-func projectFolder(root *os.Root, name string) (string, error) {
-	entries, err := fs.ReadDir(root.FS(), ".")
+func projectFolder(root *fsx.Tx, name string) (string, error) {
+	entries, err := root.ReadDir(".")
 	if err != nil {
 		return "", err
 	}
@@ -481,26 +465,12 @@ func nextDraft(entries []fs.DirEntry) (string, error) {
 	return "", openError(http.StatusConflict, "name exists")
 }
 
-func createExclusive(root *os.Root, p string, data []byte) error {
-	f, err := root.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return openError(http.StatusConflict, "name exists")
-		}
-		return err
+func createExclusive(root *fsx.Tx, p string, data []byte) error {
+	err := root.Create(p, data)
+	if errors.Is(err, fs.ErrExist) {
+		return openError(http.StatusConflict, "name exists")
 	}
-	_, err = f.Write(data)
-	if err == nil {
-		err = f.Sync()
-	}
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		_ = root.Remove(p)
-		return err
-	}
-	return nil
+	return err
 }
 
 func cleanLibraryPath(p string) (string, error) {

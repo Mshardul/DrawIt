@@ -678,10 +678,10 @@ const editor = (o = {}) =>
     `<div class="cv">${diagram(o.panel)}${filePill(o.state || "✓ Saved")}${statusPill(o.status || "full", o.coords)}${o.noToolbar ? "" : toolbar(o.tb || "at-bc", o.grab)}${o.extra || ""}</div>`,
     o.noPanels || o.noProps ? "" : props(o.panel || "node", o),
   ].join("");
-const exportDlg = (scale, err) =>
+const exportDlg = (scale, err, unsupported) =>
   dlg(
     "Export",
-    `<div class="export"><div class="opts"><div class="cap">What</div>${opt(1, "Whole canvas")}${opt(0, "Selection")}${opt(0, "Frame: Overview")}<div class="cap">Format</div>${seg(["SVG", "PNG"], 1)}<div class="cap">Scale</div>${seg(["1x", "2x", "3x"], scale)}${cb(1, "Transparent background")}</div><div class="side"><div class="pv">${thumb(0, "thumb-preview")}</div><div class="cap">${err ? "PNG at 3x: 24,000 × 18,000 px" : "PNG at 2x: 1624 × 1080 px"}</div>${err ? `<div class="err">Too large for the browser to draw. Use a smaller scale, or export a frame.</div>` : ""}</div></div>`,
+    `<div class="export"><div class="opts"><div class="cap">What</div>${opt(1, "Whole canvas")}${opt(0, "Selection")}${opt(0, "Frame: Overview")}<div class="cap">Format</div>${seg(["SVG", "PNG"], 1)}<div class="cap">Scale</div>${seg(["1x", "2x", "3x"], scale)}${cb(1, "Transparent background")}</div><div class="side"><div class="pv">${thumb(0, "thumb-preview")}</div><div class="cap">${err ? "PNG at 3x: 24,000 × 18,000 px" : "PNG at 2x: 1624 × 1080 px"}</div>${err ? `<div class="err">Too large for the browser to draw. Use a smaller scale, or export a frame.</div>` : ""}${unsupported ? `<div class="cap">Drawn as dashed placeholders</div><ul class="unsup"><li>Switch 2 (pack acme-net not installed)</li><li>Link e7 (route curved)</li><li>img3 (assets/rack.png missing)</li></ul>` : ""}</div></div>`,
     `<span class="file-name">${err ? "" : "network.png"}</span><span class="sp"></span>${btn("Cancel", "secondary")}${btn("Download", "primary", err)}`,
     editor(),
   );
@@ -713,7 +713,6 @@ const addCard = (label) => `<div class="card add">${label}</div>`;
 const addRow = (label) => `<div class="add-row">${label}</div>`;
 const browserRow = (kind, name, on) =>
   `<div class="row${on ? " sel" : ""}">${kind == "file" ? fi("ic-sm") : fo()}${on ? `<b>${name}</b>` : `<span>${name}</span>`}${kind == "file" ? "" : '<span class="sp"></span><span class="more"></span>'}</div>`;
-const notice = (html) => `<div class="notice">${html}</div>`;
 const hint = (text, kind) => `<span class="hint ${kind || ""}">${text}</span>`;
 const fieldBlock = (label, control) => `<div class="field-block">${cap(label)}${control}</div>`;
 
@@ -749,7 +748,6 @@ globalThis.Mock = {
   addCard: addCard,
   addRow: addRow,
   browserRow: browserRow,
-  notice: notice,
   hint: hint,
   fieldBlock: fieldBlock,
   contextMenu: contextMenu,

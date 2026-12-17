@@ -11,18 +11,18 @@
 .pref-check { display: inline-grid; place-items: center; width: var(--space-8); height: var(--space-8); flex: none; border: var(--border-width) solid var(--color-muted); border-radius: var(--radius-sm); background: var(--color-surface); }
 .pref-check.on { border-color: var(--color-accent); background: var(--color-tint); color: var(--color-accent); }
 .pref-check svg { width: var(--space-6); height: var(--space-6); fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
-.prefs-alert { position: absolute; z-index: calc(var(--z-scrim) + 1); bottom: var(--space-8); right: var(--space-8); width: max-content; max-width: min(calc(100% - 2 * var(--space-8)), var(--alert-width)); display: flex; align-items: flex-start; gap: var(--space-4); padding: var(--notice-pad-y) calc(var(--space-10) + var(--space-3)) var(--notice-pad-y) var(--notice-pad-x); border: var(--border-width) solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-notice); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-small); line-height: var(--line-height-note); }
-.prefs-alert .pref-icon { color: inherit; }
-.prefs-alert strong { display: block; font-size: var(--font-size-note); }
-.prefs-alert.warning { border-color: var(--color-warn-line); color: var(--color-warn); background: var(--color-warn-bg); }
-.prefs-alert.error { border-color: var(--color-danger); color: var(--color-err); background: var(--color-err-bg); }
-.prefs-alert[hidden] { display: none; }
-.prefs-alert .alert-dismiss { position: absolute; top: var(--space-1); right: var(--space-1); width: var(--space-10); height: var(--space-10); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: inherit; cursor: pointer; }
-.prefs-alert .alert-dismiss:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.app-alert { position: absolute; z-index: calc(var(--z-scrim) + 1); bottom: var(--space-8); right: var(--space-8); width: max-content; max-width: min(calc(100% - 2 * var(--space-8)), var(--alert-width)); display: flex; align-items: flex-start; gap: var(--space-4); padding: var(--notice-pad-y) calc(var(--space-10) + var(--space-3)) var(--notice-pad-y) var(--notice-pad-x); border: var(--border-width) solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-notice); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-small); line-height: var(--line-height-note); }
+.app-alert .pref-icon { color: inherit; }
+.app-alert strong { display: block; font-size: var(--font-size-note); }
+.app-alert.warning { border-color: var(--color-warn-line); color: var(--color-warn); background: var(--color-warn-bg); }
+.app-alert.error { border-color: var(--color-danger); color: var(--color-err); background: var(--color-err-bg); }
+.app-alert[hidden] { display: none; }
+.app-alert .alert-dismiss { position: absolute; top: var(--space-1); right: var(--space-1); width: var(--space-10); height: var(--space-10); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: inherit; cursor: pointer; }
+.app-alert .alert-dismiss:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 
 .win:has(.sheet-prefs) { --prefs-height: min(var(--prefs-sheet-height), calc(100% - var(--space-10))); }
 .win:has(.sheet-prefs) > .cv { background-image: none; }
-.win:has(.sheet-prefs) > .prefs-alert { bottom: calc((100% - var(--prefs-height)) / 2 + 2 * var(--space-11)); }
+.win:has(.sheet-prefs) > .app-alert { bottom: calc((100% - var(--prefs-height)) / 2 + 2 * var(--space-11)); }
 .sheet.sheet-prefs {
   width: min(calc(100% - var(--space-10)), calc(var(--sheet-width) + 2 * var(--space-11)));
   height: var(--prefs-height);
@@ -67,3 +67,8 @@
   .sheet-prefs .ft { flex-wrap: wrap; }
   .sheet-prefs .ft:has(.sp) > span:first-child { flex-basis: 100%; }
 }
+
+.app-alert > [role] { flex: 1; min-width: 0; }
+.app-alert .alert-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-4); }
+.app-alert:has(.alert-actions):not(:has(.alert-dismiss)) { padding-right: var(--notice-pad-x); max-width: min(calc(100% - 2 * var(--space-8)), var(--alert-actions-width)); }
+.app-alert .alert-actions { flex-wrap: wrap; }

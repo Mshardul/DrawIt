@@ -32,8 +32,8 @@
 .control-reference .tab-demo[aria-current="true"] { background: var(--color-tint); }
 .control-reference .crumbs { margin: 0; }
 .control-reference .notice-sample { width: 100%; }
-.control-reference .notice-sample .prefs-alert { position: relative; inset: auto; max-width: 100%; box-shadow: none; }
-.control-alert-slot .prefs-alert { position: fixed; z-index: calc(var(--z-viewer) + 1); bottom: max(var(--space-8), env(safe-area-inset-bottom)); right: max(var(--space-8), env(safe-area-inset-right)); }
+.control-reference .notice-sample .app-alert { position: relative; inset: auto; max-width: 100%; box-shadow: none; }
+.control-alert-slot .app-alert { position: fixed; z-index: calc(var(--z-viewer) + 1); bottom: max(var(--space-8), env(safe-area-inset-bottom)); right: max(var(--space-8), env(safe-area-inset-right)); }
 .choice-example { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .choice-example .btn { padding: var(--space-2); }
 .choice-reference { width: var(--space-8); height: var(--space-8); }

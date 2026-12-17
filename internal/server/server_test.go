@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"github.com/Mshardul/DrawIt/internal/fsx"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -28,7 +29,7 @@ func newServer(t *testing.T) (http.Handler, string) {
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	root, err := os.OpenRoot(dir)
+	root, err := fsx.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,9 +406,9 @@ func TestAppAssetsAreNotReadableAsWorkspaceFiles(t *testing.T) {
 
 func readDir(dir string) ([]os.DirEntry, error) { return os.ReadDir(dir) }
 
-func openRoot(t *testing.T, dir string) *os.Root {
+func openRoot(t *testing.T, dir string) *fsx.Root {
 	t.Helper()
-	root, err := os.OpenRoot(dir)
+	root, err := fsx.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

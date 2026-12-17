@@ -77,7 +77,6 @@
   /* stacking */
   --z-pill: 3;
   --z-scrim: 5;
-  --z-notice: 6;
   --z-menu: 8;
   --z-tip: 9;
   --z-viewer: 50;
@@ -286,11 +285,10 @@
   --tip-pad-y: var(--space-1);
   --tip-pad-x: var(--space-3);
   --hint-edge-gap: var(--space-5);
-  --notice-width: 520px;
-  --notice-top: calc(var(--pill-inset) + var(--pill-button) + 2 * var(--pill-pad) + var(--space-4));
   --notice-pad-y: var(--space-5);
   --notice-pad-x: var(--space-6);
   --alert-width: 320px;
+  --alert-actions-width: 440px;
   --control-example-width: 255px;
 
   /* controls inside dialogs */
@@ -302,12 +300,7 @@
   --seg-pad-x: var(--space-7);
   --key-cap-pad-x: var(--space-3);
   --prefs-nav-width: 150px;
-  --prefs-sheet-width: 700px;
   --prefs-sheet-height: 680px;
-  --prefs-content-pad-x: 18px;
-  --prefs-grid-width: 64px;
-  --prefs-key-width: 96px;
-  --prefs-key-action-width: 44px;
   --export-gap: var(--space-9);
   --export-preview-height: 140px;
   --palette-item-pad-y: var(--space-4);

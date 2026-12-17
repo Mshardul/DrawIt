@@ -6,10 +6,12 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/Mshardul/DrawIt/internal/fsx"
 )
 
 const maxBrowseEntries = 500
@@ -31,12 +33,18 @@ func (s *server) listBrowse(w http.ResponseWriter, r *http.Request) {
 		writeStatus(w, err)
 		return
 	}
-	dir, err := browseDir(home, r.URL.Query().Get("path"))
+	root, err := fsx.Open(home)
+	if err != nil {
+		http.Error(w, "cannot open the home directory", http.StatusInternalServerError)
+		return
+	}
+	defer func() { _ = root.Close() }()
+	dir, err := browseDir(root, home, r.URL.Query().Get("path"))
 	if err != nil {
 		writeStatus(w, err)
 		return
 	}
-	entries, truncated, err := browseEntries(home, dir)
+	entries, truncated, err := browseEntries(root, home, dir)
 	if err != nil {
 		if errors.Is(err, fs.ErrPermission) {
 			writeJSONValue(w, browseView{Path: dir, Entries: []browseEntry{}})
@@ -78,25 +86,32 @@ func (s *server) createBrowse(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "name is not allowed", http.StatusBadRequest)
 		return
 	}
-	dir, err := browseDir(home, req.Path)
+	root, err := fsx.Open(home)
+	if err != nil {
+		http.Error(w, "cannot open the home directory", http.StatusInternalServerError)
+		return
+	}
+	defer func() { _ = root.Close() }()
+	dir, err := browseDir(root, home, req.Path)
 	if err != nil {
 		writeStatus(w, err)
 		return
 	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		http.Error(w, "cannot create folder", http.StatusInternalServerError)
-		return
-	}
-	if nameTaken(entries, req.Name, "") {
+	err = root.Update(func(tx *fsx.Tx) error {
+		entries, err := tx.ReadDir(homeRel(home, dir))
+		if err != nil {
+			return err
+		}
+		if nameTaken(entries, req.Name, "") {
+			return fs.ErrExist
+		}
+		return tx.Mkdir(path.Join(homeRel(home, dir), req.Name))
+	})
+	if errors.Is(err, fs.ErrExist) {
 		http.Error(w, "name exists", http.StatusConflict)
 		return
 	}
-	if err := os.Mkdir(filepath.Join(dir, req.Name), 0o755); err != nil {
-		if errors.Is(err, fs.ErrExist) {
-			http.Error(w, "name exists", http.StatusConflict)
-			return
-		}
+	if err != nil {
 		http.Error(w, "cannot create folder", http.StatusInternalServerError)
 		return
 	}
@@ -107,14 +122,14 @@ func (s *server) homeDir() (string, error) {
 	if s.ws.library == "" {
 		return "", openError(http.StatusInternalServerError, "library is not set")
 	}
-	home, err := filepath.EvalSymlinks(filepath.Dir(s.ws.library))
+	home, err := fsx.EvalSymlinks(filepath.Dir(s.ws.library))
 	if err != nil {
 		return "", openError(http.StatusInternalServerError, "cannot open the home directory")
 	}
 	return home, nil
 }
 
-func browseDir(home, p string) (string, error) {
+func browseDir(root *fsx.Root, home, p string) (string, error) {
 	if p == "" {
 		p = home
 	}
@@ -125,7 +140,7 @@ func browseDir(home, p string) (string, error) {
 	if err != nil {
 		return "", openError(http.StatusBadRequest, "path is not a folder")
 	}
-	resolved, err := filepath.EvalSymlinks(abs)
+	resolved, err := fsx.EvalSymlinks(abs)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return "", openError(http.StatusNotFound, "not found")
@@ -135,7 +150,7 @@ func browseDir(home, p string) (string, error) {
 	if !withinHome(home, resolved) {
 		return "", openError(http.StatusForbidden, "path is outside the home directory")
 	}
-	info, err := os.Stat(resolved)
+	info, err := root.Stat(homeRel(home, resolved))
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return "", openError(http.StatusNotFound, "not found")
@@ -156,8 +171,17 @@ func withinHome(home, p string) bool {
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-func browseEntries(home, dir string) ([]browseEntry, bool, error) {
-	list, err := os.ReadDir(dir)
+// homeRel is the slash path of p inside home, for a p that is already known to be inside it.
+func homeRel(home, p string) string {
+	rel, err := filepath.Rel(home, p)
+	if err != nil {
+		return "."
+	}
+	return filepath.ToSlash(rel)
+}
+
+func browseEntries(root *fsx.Root, home, dir string) ([]browseEntry, bool, error) {
+	list, err := root.ReadDir(homeRel(home, dir))
 	if err != nil {
 		return nil, false, err
 	}
@@ -166,7 +190,7 @@ func browseEntries(home, dir string) ([]browseEntry, bool, error) {
 		if strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
-		kind, ok := browseKind(home, dir, entry)
+		kind, ok := browseKind(root, home, dir, entry)
 		if !ok {
 			continue
 		}
@@ -188,14 +212,14 @@ func browseEntries(home, dir string) ([]browseEntry, bool, error) {
 	return entries, truncated, nil
 }
 
-func browseKind(home, dir string, entry os.DirEntry) (string, bool) {
+func browseKind(root *fsx.Root, home, dir string, entry fs.DirEntry) (string, bool) {
 	name := entry.Name()
-	if entry.Type()&os.ModeSymlink != 0 {
-		resolved, err := filepath.EvalSymlinks(filepath.Join(dir, name))
+	if entry.Type()&fs.ModeSymlink != 0 {
+		resolved, err := fsx.EvalSymlinks(filepath.Join(dir, name))
 		if err != nil || !withinHome(home, resolved) {
 			return "", false
 		}
-		info, err := os.Stat(resolved)
+		info, err := root.Stat(homeRel(home, resolved))
 		if err != nil {
 			return "", false
 		}

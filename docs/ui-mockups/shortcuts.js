@@ -33,6 +33,8 @@ globalThis.MockShortcuts = (() => {
       "send-to-back": ["Send to back", [], "toBack"],
       "copy-style": ["Copy style", ["⌥ ⌘ C"], "copyStyle"],
       "paste-style": ["Paste style", ["⌥ ⌘ V"], "pasteStyle"],
+      "nudge-small": ["Nudge 1 px", ["← ↑ → ↓"], "select"],
+      "nudge-large": ["Nudge 10 px", ["⇧ + arrows"], "select"],
     },
     View: {
       grid: ["Grid", ["G"]],
@@ -50,6 +52,10 @@ globalThis.MockShortcuts = (() => {
     Files: {
       save: ["Save", ["⌘ S"]],
       preferences: ["Preferences…", [], "gear"],
+    },
+    Fixed: {
+      escape: ["Cancel, then Select, then clear selection", ["Esc"], "clear"],
+      pan: ["Pan while held", ["Space"], "hand"],
     },
   };
   const actions = (category) => Object.entries(groups[category]).map(([id, [label, defaults, mark = id.replace(/^tool-/, "")]]) =>
@@ -127,6 +133,7 @@ globalThis.MockShortcuts = (() => {
     Editing: "Assigned and unassigned editing actions use the same cards. Scroll within the sheet for the full category.",
     View: "Zoom, grid, snap and interface visibility actions share the View category.",
     Files: "Save has a binding. Preferences is available to bind.",
+    Fixed: "Read-only. Escape and the held Space key cannot be rebound.",
   };
   const state = (title, note, draw) => view(title, note, draw, "States");
   const conflict = alert("error", "Shortcut already in use", `${selection.keys} belongs to ${selection.label}. ${fit.label} stays on ${fit.keys}.`);

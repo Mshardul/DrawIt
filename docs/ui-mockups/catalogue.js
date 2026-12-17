@@ -58,10 +58,18 @@ function mountCatalogue(groups) {
   }
   function draw() {
     ctl.innerHTML = nav(root);
-    stack.innerHTML = current.scenes.map(([name, note, render, editor, winClass]) => {
+    const view = ([name, note, render, editor, winClass]) => {
       const win = ["win", editor && "ed", winClass].filter(Boolean).join(" ");
       return `<section class="view" id="${slug(name)}"><div class="note"><b>${name}.</b> ${note}</div><div class="${win}">${render()}</div></section>`;
-    }).join("");
+    };
+    const strips = [...new Set(current.scenes.map((scene) => scene[6]).filter(Boolean))];
+    const cell = ([name, note, render, editor, winClass]) => {
+      const win = ["win", editor && "ed", winClass].filter(Boolean).join(" ");
+      return `<section class="view" id="${slug(name)}"><b class="cell-title">${name}</b><div class="cell-note">${note}</div><div class="${win}">${render()}</div></section>`;
+    };
+    stack.innerHTML = strips.length
+      ? strips.map((label) => `<section class="strip-group"><h2>${label}</h2><div class="strip-wrap"><div class="strip">${current.scenes.filter((scene) => scene[6] === label).map(cell).join("")}</div></div></section>`).join("")
+      : current.scenes.map(view).join("");
     try {
       history.replaceState(null, "", "#" + current.path + (focus ? "/" + focus : ""));
     } catch (e) {}

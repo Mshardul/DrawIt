@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/Mshardul/DrawIt/internal/fsx"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -239,7 +240,7 @@ func libraryServer(t *testing.T) (http.Handler, string, string) {
 		t.Fatal(err)
 	}
 	opened := t.TempDir()
-	root, err := os.OpenRoot(opened)
+	root, err := fsx.Open(opened)
 	if err != nil {
 		t.Fatal(err)
 	}

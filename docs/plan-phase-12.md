@@ -1,23 +1,21 @@
 # DrawIt — Plan for phase 12
 
-Build order and scope for distributing diagrams and catalogs after phase 8. The spec says what DrawIt does, `decisions.md` records each design choice and `tickets.md` holds the work; this file does not repeat them. Tickets are filed when this phase is discussed in depth (T-144 already exists).
+## Phase 12: canvas editing and navigation
 
-## Phase 12: distribute
-
-**Outcome:** an author shares exact diagrams (bundle, print), ships real landing screenshots, and uses template and icon catalogs.
+**Outcome:** an author can find, select and position the intended element without changing other elements, losing redo, or resetting the view.
 
 **In scope**
-- Landing-page screenshots (T-144).
-- Bundle zip export/import.
-- Printing.
-- Templates from `docs/planned-templates.md`.
-- Generic icon packs.
-- Vendor icon packs after licence review.
+- Abandoning a blank text box preserves redo. Alt-click cannot add a bend to a connector hidden under the foreground hit. A free connector can be dragged or nudged as a unit.
+- Plain-clicking an Outline row selects only that row. Cmd/Ctrl-click toggles membership on the canvas and in the Outline; Shift-click does not toggle it. Shift locks a drag in progress to one axis and keeps proportions when held on a corner handle. Alt/Option bypasses grid and guide snapping during move and resize.
+- Position fields behave consistently for selections that contain locked elements. Bring forward and send backward change stacking order by one step. The context menu can pick among overlapping elements without restacking them.
+- Find on canvas uses Cmd/Ctrl+F. Outline Reveal pans to the item without changing zoom, including when double-clicking to edit offscreen text. The minimap overlays the canvas without moving the panels; clicking or dragging it pans the view.
+- A dragged shape snaps to the edges and centres of other shapes and to equal spacing. While dragging or resizing, and while a key is held with a selection, distances to nearby shapes and equal-spacing hints show as a temporary readout that is not saved.
+- Measure marquee selection in the browser with a large diagram and address repeated work where the measurements justify it.
 
 **Out of scope**
-- Phase 8 editing UX and shape packs.
-- Phase 11 authoring.
-- Post v1 and not-planned items in spec section 9.
+- Persistent groups, rotation, new connector routes, and the general keyboard and layout pass.
 
 **Build order**
-- To be set when further tickets are filed.
+- Establish correct hit testing, selection, text history and transforms before overlap picking and navigation features.
+- Share pan-to-element behavior between Find and Outline Reveal, then add the minimap.
+- Establish the marquee baseline before optimizing. Check the 500-element performance budget in Chromium and WebKit.

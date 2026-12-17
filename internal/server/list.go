@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
-	"os"
 	"path"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Mshardul/DrawIt/internal/fsx"
 )
 
 type topEntry struct {
@@ -29,7 +30,7 @@ type listed struct {
 	mod   time.Time
 }
 
-func serveListing(w http.ResponseWriter, r *http.Request, root *os.Root) error {
+func serveListing(w http.ResponseWriter, r *http.Request, root *fsx.Root) error {
 	q := r.URL.Query()
 	top := q.Has("top")
 	revision := q.Has("revision")
@@ -53,13 +54,13 @@ func serveListing(w http.ResponseWriter, r *http.Request, root *os.Root) error {
 	return nil
 }
 
-func recursiveFiles(root *os.Root) ([]fileInfo, error) {
+func recursiveFiles(root *fsx.Root) ([]fileInfo, error) {
 	files := []fileInfo{}
 	err := fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if !d.Type().IsRegular() || tempFile(path.Base(p)) {
+		if !d.Type().IsRegular() || fsx.IsTemp(path.Base(p)) {
 			return nil
 		}
 		info, err := d.Info()
@@ -72,7 +73,7 @@ func recursiveFiles(root *os.Root) ([]fileInfo, error) {
 	return files, err
 }
 
-func writeTop(w http.ResponseWriter, root *os.Root, revisionOnly bool) error {
+func writeTop(w http.ResponseWriter, root *fsx.Root, revisionOnly bool) error {
 	rows, err := topLevel(root)
 	if err != nil {
 		return err
@@ -105,14 +106,14 @@ func writeTop(w http.ResponseWriter, root *os.Root, revisionOnly bool) error {
 	return nil
 }
 
-func topLevel(root *os.Root) ([]listed, error) {
+func topLevel(root *fsx.Root) ([]listed, error) {
 	dir, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return nil, err
 	}
 	rows := make([]listed, 0, len(dir))
 	for _, d := range dir {
-		if tempFile(d.Name()) {
+		if fsx.IsTemp(d.Name()) {
 			continue
 		}
 		info, err := d.Info()
@@ -143,7 +144,7 @@ func folderRevision(rows []listed) string {
 	return hex.EncodeToString(sum.Sum(nil))
 }
 
-func projectSummary(root *os.Root, name string) (int, *fileInfo, error) {
+func projectSummary(root *fsx.Root, name string) (int, *fileInfo, error) {
 	dir, err := fs.ReadDir(root.FS(), name)
 	if err != nil {
 		return 0, nil, err
@@ -151,7 +152,7 @@ func projectSummary(root *os.Root, name string) (int, *fileInfo, error) {
 	var latest *fileInfo
 	count := 0
 	for _, d := range dir {
-		if !d.Type().IsRegular() || tempFile(d.Name()) || !strings.HasSuffix(d.Name(), ".drawit.kdl") {
+		if !d.Type().IsRegular() || fsx.IsTemp(d.Name()) || !strings.HasSuffix(d.Name(), ".drawit.kdl") {
 			continue
 		}
 		info, err := d.Info()
@@ -166,26 +167,4 @@ func projectSummary(root *os.Root, name string) (int, *fileInfo, error) {
 		latest = &fileInfo{Path: path.Join(name, d.Name()), Modified: mod}
 	}
 	return count, latest, nil
-}
-
-func tempFile(name string) bool {
-	rest, ok := strings.CutPrefix(name, ".")
-	if !ok {
-		return false
-	}
-	base, hexPart, ok := strings.Cut(rest, ".tmp-")
-	if !ok || base == "" || strings.Contains(base, ".tmp-") {
-		return false
-	}
-	if len(hexPart) != 12 {
-		return false
-	}
-	for _, c := range hexPart {
-		switch {
-		case c >= '0' && c <= '9', c >= 'a' && c <= 'f':
-		default:
-			return false
-		}
-	}
-	return true
 }

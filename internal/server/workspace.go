@@ -3,10 +3,11 @@ package server
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/Mshardul/DrawIt/internal/fsx"
 )
 
 const WorkspaceHeader = "X-Workspace-Id"
@@ -20,14 +21,14 @@ const (
 // File requests hold the read lock, so a switch waits for them before closing the previous root.
 type workspace struct {
 	mu      sync.RWMutex
-	root    *os.Root
+	root    *fsx.Root
 	id      string
 	kind    string
 	path    string
 	library string
 }
 
-func (w *workspace) borrow(id string) (root *os.Root, release func(), stale bool) {
+func (w *workspace) borrow(id string) (root *fsx.Root, release func(), stale bool) {
 	w.mu.RLock()
 	if id == "" || id != w.id {
 		w.mu.RUnlock()
@@ -46,7 +47,7 @@ func (w *workspace) snapshot() (id, kind, path string) {
 	return w.id, w.kind, w.path
 }
 
-func (w *workspace) open(root *os.Root, path, kind string) string {
+func (w *workspace) open(root *fsx.Root, path, kind string) string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.root != nil && w.root != root {
@@ -84,17 +85,4 @@ func kindOf(folder, library string) string {
 	return kindProject
 }
 
-func resolvePath(p string) string {
-	if p == "" {
-		return ""
-	}
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return filepath.Clean(p)
-	}
-	resolved, err := filepath.EvalSymlinks(abs)
-	if err != nil {
-		return filepath.Clean(abs)
-	}
-	return filepath.Clean(resolved)
-}
+func resolvePath(p string) string { return fsx.Resolve(p) }

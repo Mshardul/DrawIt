@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"github.com/Mshardul/DrawIt/internal/fsx"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -179,7 +180,7 @@ func libraryWithTrash(t *testing.T, fail error) (http.Handler, string, string, s
 		t.Fatal(err)
 	}
 	opened := t.TempDir()
-	root, err := os.OpenRoot(opened)
+	root, err := fsx.Open(opened)
 	if err != nil {
 		t.Fatal(err)
 	}

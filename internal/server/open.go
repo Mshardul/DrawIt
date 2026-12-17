@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
-	"os"
 	"path/filepath"
+
+	"github.com/Mshardul/DrawIt/internal/fsx"
 )
 
 type workspaceView struct {
@@ -74,9 +76,9 @@ func (s *server) openWorkspace(w http.ResponseWriter, r *http.Request) {
 		writeStatus(w, err)
 		return
 	}
-	root, err := os.OpenRoot(dir)
+	root, err := fsx.Open(dir)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
+		if errors.Is(err, fs.ErrNotExist) {
 			http.Error(w, "not found", http.StatusNotFound)
 			return
 		}
@@ -100,7 +102,7 @@ func (s *server) resolveOpen(req openBody) (string, error) {
 		if s.ws.library == "" {
 			return "", openError(http.StatusInternalServerError, "library is not set")
 		}
-		if err := os.MkdirAll(s.ws.library, 0o755); err != nil {
+		if err := fsx.MkdirAll(s.ws.library); err != nil {
 			return "", openError(http.StatusInternalServerError, "cannot create the library")
 		}
 		return directory(s.ws.library)
@@ -121,9 +123,9 @@ func (s *server) resolveOpen(req openBody) (string, error) {
 		if !filepath.IsAbs(req.File) {
 			return "", openError(http.StatusBadRequest, "file must be an absolute path")
 		}
-		info, err := os.Stat(req.File)
+		info, err := fsx.StatPath(req.File)
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
+			if errors.Is(err, fs.ErrNotExist) {
 				return "", openError(http.StatusNotFound, "not found")
 			}
 			return "", openError(http.StatusForbidden, "access refused")
@@ -140,9 +142,9 @@ func directory(p string) (string, error) {
 	if err != nil {
 		return "", openError(http.StatusBadRequest, "path is not a folder")
 	}
-	info, err := os.Stat(abs)
+	info, err := fsx.StatPath(abs)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return "", openError(http.StatusNotFound, "not found")
 		}
 		return "", openError(http.StatusForbidden, "access refused")

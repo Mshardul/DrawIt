@@ -6,10 +6,11 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"os"
 	"path"
 	"strconv"
 	"strings"
+
+	"github.com/Mshardul/DrawIt/internal/fsx"
 )
 
 const importLimit = 64 << 20
@@ -52,7 +53,12 @@ func (s *server) importLibrary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = root.Close() }()
-	paths, err := importInto(root, req)
+	var paths []string
+	err = root.Update(func(tx *fsx.Tx) error {
+		var err error
+		paths, err = importInto(tx, req)
+		return err
+	})
 	if err != nil {
 		writeLibraryError(w, err)
 		return
@@ -60,7 +66,7 @@ func (s *server) importLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSONValue(w, map[string][]string{"paths": paths})
 }
 
-func importInto(root *os.Root, req importRequest) ([]string, error) {
+func importInto(root *fsx.Tx, req importRequest) ([]string, error) {
 	folder, err := projectFolder(root, req.Project)
 	if err != nil {
 		return nil, err
@@ -90,7 +96,7 @@ func importInto(root *os.Root, req importRequest) ([]string, error) {
 		if !strings.HasPrefix(rel, "assets/") {
 			continue
 		}
-		if err := root.Mkdir(path.Join(folder, "assets"), 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+		if err := root.Mkdir(path.Join(folder, "assets")); err != nil && !errors.Is(err, fs.ErrExist) {
 			return nil, err
 		}
 		break
@@ -106,16 +112,16 @@ func importInto(root *os.Root, req importRequest) ([]string, error) {
 	return paths, nil
 }
 
-func projectTaken(root *os.Root, folder string) (map[string]struct{}, error) {
+func projectTaken(root *fsx.Tx, folder string) (map[string]struct{}, error) {
 	taken := map[string]struct{}{}
-	entries, err := fs.ReadDir(root.FS(), folder)
+	entries, err := root.ReadDir(folder)
 	if err != nil {
 		return nil, err
 	}
 	for _, entry := range entries {
 		name := entry.Name()
 		if entry.IsDir() && strings.EqualFold(name, "assets") {
-			assets, err := fs.ReadDir(root.FS(), path.Join(folder, name))
+			assets, err := root.ReadDir(path.Join(folder, name))
 			if err != nil {
 				return nil, err
 			}
@@ -237,7 +243,7 @@ func (s *server) writeLibraryFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot read request body", http.StatusBadRequest)
 		return
 	}
-	if err := replace(root, rel, body); err != nil {
+	if err := root.Update(func(tx *fsx.Tx) error { return tx.Replace(rel, body) }); err != nil {
 		http.Error(w, "cannot update the library", http.StatusInternalServerError)
 		return
 	}
